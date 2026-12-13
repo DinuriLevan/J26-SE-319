@@ -1,10 +1,10 @@
 {
-  "generated_at_utc": "2026-10-18T09:16:33.985295+00:00",
+  "generated_at_utc": "2026-12-13T11:15:43.608388+00:00",
   "raw_directory": "D:\\Study Materials\\Research Project\\J26-SE-319\\ml\\handwriting\\datasets\\raw",
   "processed_directory": "D:\\Study Materials\\Research Project\\J26-SE-319\\ml\\handwriting\\datasets\\processed",
-  "total_found": 150,
-  "processed": 150,
-  "skipped": 0,
+  "total_found": 12108,
+  "processed": 12107,
+  "skipped": 1,
   "failed": 0,
   "output_size": "224x224",
   "supported_extensions": [
@@ -16,171 +16,560 @@
   ],
   "per_dataset": {
     "english_lowercase": {
-      "found": 150,
-      "processed": 150,
+      "found": 2395,
+      "processed": 2395,
       "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase": {
+      "found": 4093,
+      "processed": 4093,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala": {
+      "found": 5620,
+      "processed": 5619,
+      "skipped": 1,
       "failed": 0
     }
   },
   "per_class": {
     "english_lowercase/a": {
-      "found": 6,
-      "processed": 6,
+      "found": 163,
+      "processed": 163,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/b": {
-      "found": 6,
-      "processed": 6,
+      "found": 154,
+      "processed": 154,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/c": {
-      "found": 7,
-      "processed": 7,
+      "found": 92,
+      "processed": 92,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/d": {
-      "found": 6,
-      "processed": 6,
+      "found": 59,
+      "processed": 59,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/e": {
-      "found": 7,
-      "processed": 7,
+      "found": 82,
+      "processed": 82,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/f": {
-      "found": 5,
-      "processed": 5,
+      "found": 121,
+      "processed": 121,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/g": {
-      "found": 6,
-      "processed": 6,
+      "found": 50,
+      "processed": 50,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/h": {
-      "found": 6,
-      "processed": 6,
+      "found": 62,
+      "processed": 62,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/i": {
-      "found": 7,
-      "processed": 7,
+      "found": 83,
+      "processed": 83,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/j": {
-      "found": 6,
-      "processed": 6,
+      "found": 100,
+      "processed": 100,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/k": {
-      "found": 5,
-      "processed": 5,
+      "found": 102,
+      "processed": 102,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/l": {
-      "found": 5,
-      "processed": 5,
+      "found": 60,
+      "processed": 60,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/m": {
-      "found": 5,
-      "processed": 5,
+      "found": 92,
+      "processed": 92,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/n": {
-      "found": 6,
-      "processed": 6,
+      "found": 65,
+      "processed": 65,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/o": {
-      "found": 5,
-      "processed": 5,
+      "found": 122,
+      "processed": 122,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/p": {
-      "found": 5,
-      "processed": 5,
+      "found": 110,
+      "processed": 110,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/q": {
-      "found": 5,
-      "processed": 5,
+      "found": 62,
+      "processed": 62,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/r": {
-      "found": 5,
-      "processed": 5,
+      "found": 87,
+      "processed": 87,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/s": {
-      "found": 6,
-      "processed": 6,
+      "found": 58,
+      "processed": 58,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/t": {
-      "found": 6,
-      "processed": 6,
+      "found": 96,
+      "processed": 96,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/u": {
-      "found": 6,
-      "processed": 6,
+      "found": 85,
+      "processed": 85,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/v": {
-      "found": 6,
-      "processed": 6,
+      "found": 108,
+      "processed": 108,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/w": {
-      "found": 6,
-      "processed": 6,
+      "found": 94,
+      "processed": 94,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/x": {
-      "found": 5,
-      "processed": 5,
+      "found": 88,
+      "processed": 88,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/y": {
-      "found": 6,
-      "processed": 6,
+      "found": 82,
+      "processed": 82,
       "skipped": 0,
       "failed": 0
     },
     "english_lowercase/z": {
-      "found": 6,
-      "processed": 6,
+      "found": 118,
+      "processed": 118,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/A": {
+      "found": 215,
+      "processed": 215,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/B": {
+      "found": 199,
+      "processed": 199,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/C": {
+      "found": 216,
+      "processed": 216,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/D": {
+      "found": 192,
+      "processed": 192,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/E": {
+      "found": 169,
+      "processed": 169,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/F": {
+      "found": 201,
+      "processed": 201,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/G": {
+      "found": 87,
+      "processed": 87,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/H": {
+      "found": 206,
+      "processed": 206,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/I": {
+      "found": 216,
+      "processed": 216,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/J": {
+      "found": 199,
+      "processed": 199,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/K": {
+      "found": 97,
+      "processed": 97,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/L": {
+      "found": 167,
+      "processed": 167,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/M": {
+      "found": 209,
+      "processed": 209,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/N": {
+      "found": 220,
+      "processed": 220,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/O": {
+      "found": 135,
+      "processed": 135,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/P": {
+      "found": 134,
+      "processed": 134,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/Q": {
+      "found": 94,
+      "processed": 94,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/R": {
+      "found": 215,
+      "processed": 215,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/S": {
+      "found": 131,
+      "processed": 131,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/T": {
+      "found": 216,
+      "processed": 216,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/U": {
+      "found": 110,
+      "processed": 110,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/V": {
+      "found": 104,
+      "processed": 104,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/W": {
+      "found": 108,
+      "processed": 108,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/X": {
+      "found": 111,
+      "processed": 111,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/Y": {
+      "found": 59,
+      "processed": 59,
+      "skipped": 0,
+      "failed": 0
+    },
+    "english_uppercase/Z": {
+      "found": 83,
+      "processed": 83,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/අ": {
+      "found": 165,
+      "processed": 165,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ආ": {
+      "found": 161,
+      "processed": 161,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඇ": {
+      "found": 166,
+      "processed": 166,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඈ": {
+      "found": 164,
+      "processed": 164,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඉ": {
+      "found": 161,
+      "processed": 161,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඊ": {
+      "found": 164,
+      "processed": 164,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/උ": {
+      "found": 163,
+      "processed": 163,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඌ": {
+      "found": 130,
+      "processed": 130,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/එ": {
+      "found": 161,
+      "processed": 161,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඒ": {
+      "found": 162,
+      "processed": 162,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඔ": {
+      "found": 97,
+      "processed": 97,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඕ": {
+      "found": 162,
+      "processed": 162,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ක": {
+      "found": 166,
+      "processed": 166,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ග": {
+      "found": 171,
+      "processed": 171,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ච": {
+      "found": 161,
+      "processed": 161,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ජ": {
+      "found": 167,
+      "processed": 167,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ට": {
+      "found": 163,
+      "processed": 163,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ඩ": {
+      "found": 169,
+      "processed": 169,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ණ": {
+      "found": 160,
+      "processed": 160,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ත": {
+      "found": 162,
+      "processed": 162,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ථ": {
+      "found": 142,
+      "processed": 142,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ද": {
+      "found": 165,
+      "processed": 165,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ධ": {
+      "found": 162,
+      "processed": 162,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/න": {
+      "found": 149,
+      "processed": 149,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ප": {
+      "found": 158,
+      "processed": 158,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/බ": {
+      "found": 157,
+      "processed": 157,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ම": {
+      "found": 154,
+      "processed": 154,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ය": {
+      "found": 165,
+      "processed": 165,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ර": {
+      "found": 161,
+      "processed": 161,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ල": {
+      "found": 158,
+      "processed": 158,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ව": {
+      "found": 149,
+      "processed": 149,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ශ": {
+      "found": 159,
+      "processed": 159,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ෂ": {
+      "found": 156,
+      "processed": 156,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ස": {
+      "found": 156,
+      "processed": 155,
+      "skipped": 1,
+      "failed": 0
+    },
+    "sinhala/හ": {
+      "found": 100,
+      "processed": 100,
+      "skipped": 0,
+      "failed": 0
+    },
+    "sinhala/ළ": {
+      "found": 154,
+      "processed": 154,
       "skipped": 0,
       "failed": 0
     }
   },
-  "skipped_files": [],
+  "skipped_files": [
+    {
+      "path": "sinhala\\ස\\As (46).jpg",
+      "reason": "detected marks are too small to be usable"
+    }
+  ],
   "failures": [],
   "preview_created": true,
   "preview_path": "D:\\Study Materials\\Research Project\\J26-SE-319\\ml\\handwriting\\results\\preprocessing_preview.png"
