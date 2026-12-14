@@ -1,6 +1,8 @@
 import 'package:akurin/features/handwriting/screens/handwriting_practice_screen.dart';
 import 'package:akurin/features/handwriting/models/handwriting_prediction.dart';
 import 'package:akurin/features/handwriting/services/handwriting_classifier.dart';
+import 'package:akurin/features/handwriting/models/character_stroke_definition.dart';
+import 'package:akurin/features/handwriting/services/handwriting_feedback.dart';
 import 'package:akurin/features/handwriting/services/handwriting_feedback_speech_service.dart';
 import 'package:akurin/features/handwriting/services/handwriting_image_preprocessor.dart';
 import 'package:akurin/features/handwriting/widgets/handwriting_guideline_painter.dart';
@@ -8,9 +10,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:just_audio/just_audio.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('bundled Sinhala feedback plays on Android', (tester) async {
+    final player = AudioPlayer();
+    final service = HandwritingFeedbackSpeechService(
+      engine: _UnavailableVoice(),
+      createPlayer: () => player,
+    );
+    try {
+      for (final message in [
+        HandwritingFeedback.success,
+        HandwritingFeedback.retry,
+        HandwritingFeedback.bigger,
+      ]) {
+        final completed = player.processingStateStream
+            .firstWhere((state) => state == ProcessingState.completed)
+            .timeout(const Duration(seconds: 12));
+        await service.speak(message, HandwritingLanguage.sinhala);
+        await completed;
+        expect(player.position, greaterThan(Duration.zero));
+        await service.stop();
+      }
+    } finally {
+      await service.dispose();
+    }
+  });
   testWidgets('reports the Android engine and Sinhala voice availability',
       (tester) async {
     final tts = FlutterTts();
@@ -117,4 +144,18 @@ class _RecognizedA implements HandwritingClassifierClient {
 
   @override
   void dispose() {}
+}
+
+class _UnavailableVoice implements HandwritingTextToSpeechEngine {
+  @override
+  Future<bool> isLanguageAvailable(String language) async => false;
+
+  @override
+  Future<int> setLanguage(String language) async => 0;
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

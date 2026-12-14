@@ -29,7 +29,7 @@ enum HandwritingFeedback {
   String text(HandwritingLanguage language) =>
       language == HandwritingLanguage.sinhala ? sinhala : english;
 
-  String get sinhalaAsset => 'assets/handwriting/feedback/si/$recording.mp3';
+  String get sinhalaAsset => 'assets/handwriting/feedback/si/$recording.wav';
 
   static HandwritingFeedback fromIssue(GuidelineIssue issue) => switch (issue) {
         GuidelineIssue.lines => lines,
