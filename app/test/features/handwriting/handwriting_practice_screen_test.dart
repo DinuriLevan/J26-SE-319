@@ -1,4 +1,5 @@
 import 'package:akurin/core/theme/app_theme.dart';
+import 'package:akurin/features/handwriting/data/sinhala_strokes.dart';
 import 'package:akurin/features/handwriting/models/character_stroke_definition.dart';
 import 'package:akurin/features/handwriting/models/handwriting_prediction.dart';
 import 'package:akurin/features/handwriting/screens/handwriting_practice_screen.dart';
@@ -316,10 +317,18 @@ void main() {
       ),
     );
 
-    await tester.drag(
-      find.byKey(const ValueKey('handwriting-practice-canvas')),
-      const Offset(80, 120),
-    );
+    final canvas = tester
+        .getRect(find.byKey(const ValueKey('handwriting-practice-canvas')));
+    final path = sinhalaStrokes['අ']!.strokes.single.buildPath(canvas.size);
+    final metric = path.computeMetrics().single;
+    Offset at(double t) =>
+        canvas.topLeft +
+        metric.getTangentForOffset(metric.length * t)!.position;
+    final pen = await tester.startGesture(at(0));
+    for (var i = 1; i <= 120; i++) {
+      await pen.moveTo(at(i / 120));
+    }
+    await pen.up();
     await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
     await tester.runAsync(() async {
       for (var attempt = 0;

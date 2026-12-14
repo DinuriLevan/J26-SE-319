@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../models/character_stroke_definition.dart';
@@ -9,6 +10,7 @@ import '../services/handwriting_debug_config.dart';
 import '../services/handwriting_feedback_speech_service.dart';
 import '../services/handwriting_formation_validator.dart';
 import '../services/handwriting_image_preprocessor.dart';
+import '../services/sinhala_recognition.dart';
 import 'english_handwriting_result_screen.dart';
 
 class HandwritingPracticeScreen extends StatefulWidget {
@@ -165,6 +167,27 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
           }
         }
       }
+      if (mounted &&
+          widget.modelType == HandwritingModelType.sinhala &&
+          formation.formationCorrect) {
+        final retry = await retrySinhalaRead(
+            first: prediction,
+            strokes: _penStrokes,
+            size: canvasBox.size,
+            classifier: _classifier,
+            expectedCharacter: widget.character);
+        if (retry != null) {
+          prediction = retry.prediction;
+          if (HandwritingDebugConfig.enabled && mounted) {
+            final preview = await _preprocessor.createDebugImage(retry.image);
+            if (!mounted) {
+              preview.dispose();
+              return;
+            }
+            setState(() => _replaceDebugImage(preview));
+          }
+        }
+      }
       final confidenceAccepted =
           prediction.confidence >= HandwritingClassifier.confidenceThreshold;
       final recognitionCorrect =
@@ -174,6 +197,68 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
       );
       if (HandwritingDebugConfig.enabled) {
         final structure = formation.structure;
+        if (widget.modelType == HandwritingModelType.sinhala) {
+          final reasons = <String>[
+            if (prediction.character != widget.character) 'CNN_CLASS_MISMATCH',
+            if (!confidenceAccepted) 'LOW_CONFIDENCE',
+            if (formation.orientationEvaluated && !formation.orientationCorrect)
+              formation.orientationState == 'MIRRORED'
+                  ? 'MIRRORED_CHARACTER'
+                  : 'ORIENTATION_MISMATCH',
+            if (formation.enforceStrokeCount &&
+                formation.strokeCountCorrect == false)
+              'STROKE_COUNT_MISMATCH',
+            if (formation.enforceStrokeOrder &&
+                formation.strokeOrderCorrect == false)
+              'STROKE_ORDER_MISMATCH',
+            if (formation.enforceStrokeDirection &&
+                formation.strokeDirectionCorrect == false)
+              'STROKE_DIRECTION_MISMATCH',
+            if (formation.enforceShape && !formation.shapeCorrect)
+              switch (formation.failureReason) {
+                'shape-mismatch' => 'SHAPE_MISMATCH',
+                'mirrored' => 'MIRRORED_CHARACTER',
+                _ => 'STRUCTURAL_MISMATCH',
+              },
+          ];
+          String unicode(String value) => value.runes
+              .map((r) =>
+                  'U+${r.toRadixString(16).padLeft(4, '0').toUpperCase()}')
+              .join(' ');
+          final strokeCountAccepted = formation.enforceStrokeCount
+              ? '${formation.strokeCountCorrect ?? false}'
+              : 'not-enforced';
+          final orientationCorrect = formation.orientationEvaluated
+              ? '${formation.orientationCorrect}'
+              : 'not-evaluated';
+          final topFive = prediction.topPredictions
+              .map((score) =>
+                  '${score.character}=${(score.confidence * 100).toStringAsFixed(2)}%')
+              .join(', ');
+          debugPrint('========== SINHALA HANDWRITING DEBUG ==========\n'
+              'TargetCharacter=${widget.character}\n'
+              'TargetUnicode=${unicode(widget.character)}\n'
+              'PredictedCharacter=${prediction.character}\n'
+              'PredictedUnicode=${unicode(prediction.character)}\n'
+              'PredictedClassIndex=${prediction.predictedIndex}\n'
+              'CNNConfidence=${prediction.confidence}\n'
+              'Top5Predictions=$topFive\n'
+              'RawStrokeCount=${_penStrokes.length}\n'
+              'ExpectedStrokeCount=${formation.expectedStrokeCount ?? 'not-evaluated'}\n'
+              'StrokeCountAccepted=$strokeCountAccepted\n'
+              'StrokeOrderMatched=${formation.strokeOrderCorrect ?? 'not-evaluated'}\n'
+              'DirectionScore=${formation.directionScore}\n'
+              'ShapeSimilarity=${formation.shapeSimilarity}\n'
+              'MirroredSimilarity=${formation.mirroredFormationSimilarity}\n'
+              'OrientationCorrect=$orientationCorrect\n'
+              'StructuralValidationPassed=${formation.shapeCorrect}\n'
+              'FormationCorrect=${formation.formationCorrect}\n'
+              'RecognitionCorrect=$recognitionCorrect\n'
+              'ConfidenceAccepted=$confidenceAccepted\n'
+              'RejectionReason=${reasons.isEmpty ? 'none' : reasons.join(',')}\n'
+              'FinalCorrect=$finalCorrect\n'
+              '===============================================');
+        }
         if (structure != null) {
           final reasons = [
             if (prediction.character != widget.character) 'different-character',
@@ -333,6 +418,11 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                     ),
                     child: GestureDetector(
                       key: const ValueKey('handwriting-practice-canvas'),
+                      // Keep the beginning of short Sinhala hooks before drag recognition.
+                      dragStartBehavior:
+                          widget.modelType == HandwritingModelType.sinhala
+                              ? DragStartBehavior.down
+                              : DragStartBehavior.start,
                       behavior: HitTestBehavior.opaque,
                       onPanStart: _isSubmitting ? null : _startStroke,
                       onPanUpdate: _isSubmitting ? null : _continueStroke,

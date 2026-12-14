@@ -30,8 +30,9 @@ extension HandwritingModelTypeAssets on HandwritingModelType {
   double get modelInputStrokeWidth => switch (this) {
         HandwritingModelType.englishLowercase =>
           HandwritingImagePreprocessor.englishLowercaseModelStrokeWidth,
-        HandwritingModelType.englishUppercase ||
-        HandwritingModelType.sinhala =>
+        // Sinhala median estimated ink width is 8.75 px at 224x224.
+        HandwritingModelType.sinhala => 9,
+        HandwritingModelType.englishUppercase =>
           HandwritingImagePreprocessor.modelStrokeWidth,
       };
 }
@@ -206,6 +207,18 @@ class HandwritingClassifier implements HandwritingClassifierClient {
     for (final value in handwriting.rgbBytes) {
       if (value < minimumInput) minimumInput = value;
       if (value > maximumInput) maximumInput = value;
+    }
+    if (modelType == HandwritingModelType.sinhala) {
+      String unicode(String value) => value.runes
+          .map((r) => 'U+${r.toRadixString(16).padLeft(4, '0').toUpperCase()}')
+          .join(' ');
+      debugPrint('[Sinhala] ModelAssetPath=${modelType.modelAsset} '
+          'TargetUnicode=${unicode(target)} PredictedUnicode=${unicode(prediction.character)} '
+          'PredictedClassIndex=${prediction.predictedIndex} ModelLabelCount=${model.labels.length} '
+          'ModelInputShape=${model.inputShape} ModelOutputShape=${model.outputShape} '
+          'InputDataType=${model.inputType.name} OutputDataType=${model.outputType.name} '
+          'InputPixelRange=$minimumInput..$maximumInput ModelInputPixelRange=0..255 '
+          'Top5Predictions=${topScores.join(', ')}');
     }
     debugPrint(
       '[Handwriting debug]\n'

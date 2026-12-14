@@ -806,7 +806,7 @@ void main() {
 
   test('unsupported characters retain recognition-only behavior', () {
     final result = validator.validate(
-      target: 'අ',
+      target: '?',
       language: HandwritingLanguage.sinhala,
       strokes: const [
         [Offset(20, 20), Offset(40, 80)],

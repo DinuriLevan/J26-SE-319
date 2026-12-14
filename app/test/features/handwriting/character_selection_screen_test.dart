@@ -58,7 +58,12 @@ void main() {
     );
     expect(find.text('ෂ'), findsOneWidget);
     expect(find.text('ළ'), findsOneWidget);
-    for (final removedCharacter in ['ඛ', 'ඝ', 'ඡ', 'ඨ', 'ඵ', 'භ', 'ඹ']) {
+    expect(find.text('36 අකුරු'), findsOneWidget);
+    expect(sinhalaLearningCharacters, isNot(contains('ඪ')));
+    expect(
+        sinhalaLearningCharacters[sinhalaLearningCharacters.indexOf('ඩ') + 1],
+        'ණ');
+    for (final removedCharacter in ['ඛ', 'ඝ', 'ඡ', 'ඨ', 'ඵ', 'භ', 'ඹ', 'ඪ']) {
       expect(find.text(removedCharacter), findsNothing);
     }
     expect(find.text('ඟ'), findsNothing);

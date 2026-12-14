@@ -137,6 +137,9 @@ class HandwritingFormationValidator
       character: target,
       language: language,
     );
+    if (language == HandwritingLanguage.sinhala && definition != null) {
+      return _validateSinhala(child, definition);
+    }
     final shouldEvaluate =
         language == HandwritingLanguage.english && definition != null;
 
@@ -936,6 +939,151 @@ class HandwritingFormationValidator
       total += (left[leftIndex] - right[rightIndex]).distance;
     }
     return total / samples;
+  }
+
+  FormationValidationResult _validateSinhala(
+    _NormalizedStrokes child,
+    CharacterStrokeDefinition definition,
+  ) {
+    // Adapt only the reference to the child's ink aspect ratio. Teaching
+    // paths can have unequal margins on a square canvas.
+    final base =
+        _normalize(_sampleDefinition(definition, const Size.square(400)));
+    final aspect = child.bounds.width / math.max(.01, child.bounds.height);
+    final stretch =
+        (aspect * base.bounds.height / base.bounds.width).clamp(.5, 2.0);
+    final reference =
+        _normalize(_sampleDefinition(definition, Size(400 * stretch, 400)))
+            .strokes;
+    final ink = child.strokes;
+    final mirror = _mirrorStrokes(reference);
+    final distance = _structuralDistance(ink, reference);
+    final reversed = _structuralDistance(ink, mirror);
+    final separation = _structuralDistance(reference, mirror);
+    // Closely spaced loops can look similar in both orientations. Require
+    // evidence relative to this character's own reference asymmetry.
+    final margin = math.max(.025, separation * .32);
+    final distinguishable = separation > .045;
+    final mirrored =
+        distinguishable && reversed < .13 && reversed + margin < distance;
+    final ambiguous = !distinguishable || (distance - reversed).abs() <= margin;
+
+    double length(List<Offset> path) {
+      var sum = 0.0;
+      for (var i = 1; i < path.length; i++) {
+        sum += (path[i] - path[i - 1]).distance;
+      }
+      return sum;
+    }
+
+    double total(List<List<Offset>> paths) =>
+        paths.fold<double>(0, (sum, path) => sum + length(path));
+    final ratio = total(ink) / total(reference);
+    // Check long unsupported sections in both directions (missing feature
+    // or extra stroke), allowing local gaps and short retracing.
+    bool unsupported(List<List<Offset>> paths, List<List<Offset>> other) {
+      final points = other.expand((s) => s).toList();
+      for (final path in paths) {
+        var run = 0.0;
+        for (var i = 1; i < path.length; i++) {
+          final point = path[i];
+          if (points.any((p) => (point - p).distanceSquared < .16 * .16)) {
+            run = 0;
+          } else {
+            run += (point - path[i - 1]).distance;
+            if (run > .65) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    final nearest = mirrored ? mirror : reference;
+    // A large closed outline enclosing the writing is unrelated ink.
+    final enclosure = ink.length > 1 &&
+        ink.any((path) =>
+            (path.first - path.last).distance < .08 &&
+            length(path) > 3 &&
+            path.where((p) => !child.bounds.deflate(.04).contains(p)).length >
+                .85 * path.length);
+    // A short path is suspicious only when its geometry also diverges.
+    final deviation = math.min(distance, reversed);
+    String? structuralFailure() {
+      if (enclosure) return 'extra-outline';
+      if (ratio < .6 ||
+          (ratio < .8 && deviation > .06) ||
+          (ratio < .9 && deviation > .085)) {
+        return 'incomplete';
+      }
+      if (ratio > 1.65) return 'excess-ink';
+      if (deviation > .15 || (stretch >= 2 && deviation > .095)) {
+        return 'shape-mismatch';
+      }
+      if (unsupported(ink, nearest)) return 'unmatched-ink';
+      if (unsupported(nearest, ink)) {
+        // බ may connect its bottom-left loop directly to the inner hook,
+        // leaving more white space above the loop than the teaching path.
+        if (definition.character != 'බ' || !_hasLowerLeftLoop(ink)) {
+          return 'missing-component';
+        }
+      }
+      return null;
+    }
+
+    final reason = structuralFailure();
+    final countMatches = ink.length == reference.length;
+    final signals = countMatches ? _strokeSignals(ink, reference) : null;
+    final similarity = _distanceToSimilarity(distance);
+    return FormationValidationResult(
+      orientationPolicy: 'sinhala-reference',
+      orientationEvaluated: distinguishable,
+      orientationCorrect: !mirrored,
+      orientationState: mirrored
+          ? 'MIRRORED'
+          : ambiguous
+              ? 'AMBIGUOUS'
+              : 'CORRECT',
+      actualStrokeCount: ink.length,
+      expectedStrokeCount: reference.length,
+      strokeCountCorrect: countMatches,
+      strokeOrderCorrect: signals == null || ink.length < 2
+          ? null
+          : signals.strokeOrderScore >= .8,
+      directionScore: signals?.directionScore ?? 0,
+      strokeDirectionCorrect: signals != null && signals.directionEvaluated
+          ? signals.directionScore >= .5
+          : null,
+      strokeOrderScore: signals?.strokeOrderScore ?? 0,
+      normalizedBounds: child.bounds,
+      similarityScore: similarity,
+      shapeSimilarity: similarity,
+      correctFormationSimilarity: similarity,
+      mirroredFormationSimilarity: _distanceToSimilarity(reversed),
+      enforceShape: true,
+      shapeCorrect: reason == null,
+      failureReason: mirrored ? 'mirrored' : reason,
+      feedback:
+          mirrored || reason != null ? 'Needs Practice — Try Again' : null,
+    );
+  }
+
+  bool _hasLowerLeftLoop(List<List<Offset>> strokes) {
+    for (final path in strokes) {
+      for (var i = 0; i < path.length; i++) {
+        if (path[i].dx > .45 || path[i].dy < .65) continue;
+        var bounds = Rect.fromPoints(path[i], path[i]);
+        for (var j = i + 1; j < path.length; j++) {
+          bounds = bounds.expandToInclude(Rect.fromPoints(path[j], path[j]));
+          if (bounds.right > .5 || bounds.top < .6) break;
+          if (bounds.width > .1 &&
+              bounds.height > .1 &&
+              (path[j] - path[i]).distance < .085) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   List<List<Offset>> _mirrorStrokes(List<List<Offset>> strokes) => strokes

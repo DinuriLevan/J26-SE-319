@@ -28,7 +28,6 @@ const _sinhalaConsonants = [
   'ජ',
   'ට',
   'ඩ',
-  'ඪ',
   'ණ',
   'ත',
   'ථ',
@@ -49,13 +48,25 @@ const _sinhalaConsonants = [
   'ළ',
 ];
 
+// Learning availability is independent of the classifier's output indices.
+const sinhalaLearningCharacters = [..._sinhalaVowels, ..._sinhalaConsonants];
+
 class SinhalaHandwritingScreen extends StatelessWidget {
   const SinhalaHandwritingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('සිංහල Handwriting')),
+      appBar: AppBar(
+        title: const Text('සිංහල Handwriting'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+                child: Text('${sinhalaLearningCharacters.length} අකුරු')),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: CharacterSelectionView(
           sections: const [
