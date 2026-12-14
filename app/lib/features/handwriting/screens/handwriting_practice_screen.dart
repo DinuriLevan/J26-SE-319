@@ -126,7 +126,7 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
         }
         setState(() => _replaceDebugImage(debugImage));
       }
-      final prediction = await _classifier.predict(
+      var prediction = await _classifier.predict(
         modelType: widget.modelType,
         handwriting: handwriting,
         expectedCharacter: widget.character,
@@ -139,12 +139,56 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
         strokes: _penStrokes,
         sourceSize: canvasBox.size,
       );
-      final recognitionCorrect = prediction.character == widget.character &&
+      if (widget.modelType == HandwritingModelType.englishUppercase &&
+          widget.character == 'S' &&
+          prediction.character == 'S' &&
+          prediction.confidence < HandwritingClassifier.confidenceThreshold &&
+          formation.formationCorrect) {
+        final alternate =
+            await _preprocessor.resampleNarrowS(_penStrokes, canvasBox.size);
+        if (alternate != null) {
+          final second = await _classifier.predict(
+              modelType: widget.modelType,
+              handwriting: alternate,
+              expectedCharacter: widget.character);
+          if (second.character == prediction.character &&
+              second.confidence > prediction.confidence) {
+            prediction = second;
+            if (HandwritingDebugConfig.enabled && mounted) {
+              final preview = await _preprocessor.createDebugImage(alternate);
+              if (!mounted) {
+                preview.dispose();
+                return;
+              }
+              setState(() => _replaceDebugImage(preview));
+            }
+          }
+        }
+      }
+      final confidenceAccepted =
           prediction.confidence >= HandwritingClassifier.confidenceThreshold;
+      final recognitionCorrect =
+          prediction.character == widget.character && confidenceAccepted;
       final finalCorrect = formation.finalCorrect(
         recognitionCorrect: recognitionCorrect,
       );
       if (HandwritingDebugConfig.enabled) {
+        final structure = formation.structure;
+        if (structure != null) {
+          final reasons = [
+            if (prediction.character != widget.character) 'different-character',
+            if (!confidenceAccepted) 'low-confidence',
+            if (formation.failureReason != null) formation.failureReason!,
+          ];
+          debugPrint('[Handwriting] TargetCharacter=${widget.character} '
+              'PredictedCharacter=${prediction.character} CNNConfidence=${prediction.confidence} '
+              'RecognitionCorrect=$recognitionCorrect ConfidenceAccepted=$confidenceAccepted '
+              'RawStrokeCount=${_penStrokes.length} DetectedStructuralStrokeCount=${structure.parts} '
+              'StrokeOrderMatched=${formation.strokeOrderCorrect} ShapeSimilarity=${formation.shapeSimilarity} '
+              'MirroredSimilarity=${formation.mirroredFormationSimilarity} OrientationCorrect=${formation.orientationCorrect} '
+              'FormationCorrect=${formation.formationCorrect} DetectedExtraStrokes=${structure.extra} '
+              'ExtraStrokeValidationPassed=${!structure.extra} RejectionReason=${reasons.isEmpty ? 'none' : reasons.join(',')} FinalCorrect=$finalCorrect');
+        }
         debugPrint(
           '[HandwritingFormation] Target=${widget.character} '
           'Prediction=${prediction.character} '

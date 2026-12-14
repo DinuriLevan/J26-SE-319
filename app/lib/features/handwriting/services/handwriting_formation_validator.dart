@@ -6,6 +6,7 @@ import '../data/english_lowercase_formation_policies.dart';
 import '../data/english_uppercase_formation_policies.dart';
 import '../models/character_stroke_definition.dart';
 import '../models/formation_validation_policy.dart';
+import 'letter_structure.dart';
 
 class FormationValidationResult {
   const FormationValidationResult({
@@ -38,6 +39,7 @@ class FormationValidationResult {
     this.detectedMainDiagonals,
     this.detectedBottomVertex,
     this.detectedTopHorizontalStroke,
+    this.structure,
   });
 
   final bool orientationEvaluated;
@@ -71,6 +73,7 @@ class FormationValidationResult {
   final bool? detectedMainDiagonals;
   final bool? detectedBottomVertex;
   final bool? detectedTopHorizontalStroke;
+  final LetterStructure? structure;
 
   bool get formationCorrect {
     if (orientationEvaluated && !orientationCorrect) return false;
@@ -331,23 +334,28 @@ class HandwritingFormationValidator
       useStrokeCorrespondence: policy.useStrokeCorrespondenceForOrientation,
     );
 
-    final mirrored = policy.validateOrientation &&
-        mirroredMatch.distance + uppercaseMirrorDistanceMargin <
-            correctMatch.distance;
+    final structure = LetterStructure.evaluate(target, child.strokes);
+    final mirrored = structure?.mirrored ??
+        (policy.validateOrientation &&
+            mirroredMatch.distance + uppercaseMirrorDistanceMargin <
+                correctMatch.distance);
     final orientationCorrect = !mirrored;
     final orientationState = !policy.validateOrientation
         ? 'AMBIGUOUS'
         : mirrored
             ? 'MIRRORED'
-            : correctMatch.distance + uppercaseMirrorDistanceMargin <
-                    mirroredMatch.distance
+            : structure != null ||
+                    correctMatch.distance + uppercaseMirrorDistanceMargin <
+                        mirroredMatch.distance
                 ? 'CORRECT'
                 : 'AMBIGUOUS';
     final vStructure = target == 'V'
         ? _evaluateUppercaseVStructure(child.strokes, child.bounds)
         : null;
-    final shapeCorrect = vStructure?.shapeCorrect ??
-        correctMatch.distance <= _uppercaseShapeDistanceLimit;
+    final shapeCorrect = structure != null
+        ? structure.failure == null
+        : vStructure?.shapeCorrect ??
+            correctMatch.distance <= _uppercaseShapeDistanceLimit;
 
     final diagnosticReference = correctMatch.variant.strokes;
     final sameStrokeCount = child.strokes.length == diagnosticReference.length;
@@ -362,9 +370,12 @@ class HandwritingFormationValidator
         : signals.strokeOrderScore >= _minimumStrokeOrderScore;
     final formationFailsShape = policy.enforceShape && !shapeCorrect;
     final failureReason = mirrored
-        ? 'clearly-closer-to-mirrored-reference'
+        ? structure != null
+            ? 'reversed-$target-geometry'
+            : 'clearly-closer-to-mirrored-reference'
         : formationFailsShape
-            ? vStructure?.failureReason ??
+            ? structure?.failure ??
+                vStructure?.failureReason ??
                 'shape-does-not-match-valid-$target-reference'
             : null;
 
@@ -403,6 +414,7 @@ class HandwritingFormationValidator
       detectedMainDiagonals: vStructure?.mainDiagonals,
       detectedBottomVertex: vStructure?.bottomVertex,
       detectedTopHorizontalStroke: vStructure?.topHorizontalStroke,
+      structure: structure,
     );
   }
 
@@ -443,20 +455,26 @@ class HandwritingFormationValidator
     final qStructure = target == 'q'
         ? _evaluateLowercaseQStructure(child.strokes, child.bounds)
         : null;
-    final clearlyMirrored = qStructure == null
-        ? referenceClearlyMirrored
-        : qStructure.orientation == _SpatialOrientation.mirrored
-            ? true
-            : qStructure.orientation == _SpatialOrientation.correct
-                ? false
-                : referenceClearlyMirrored;
-    final clearlyCorrect = qStructure == null
-        ? referenceClearlyCorrect
-        : qStructure.orientation == _SpatialOrientation.correct
-            ? true
+    final structure = LetterStructure.evaluate(target, child.strokes);
+    final clearlyMirrored = structure != null
+        ? structure.mirrored ||
+            (structure.ambiguous && referenceClearlyMirrored)
+        : qStructure == null
+            ? referenceClearlyMirrored
             : qStructure.orientation == _SpatialOrientation.mirrored
-                ? false
-                : referenceClearlyCorrect;
+                ? true
+                : qStructure.orientation == _SpatialOrientation.correct
+                    ? false
+                    : referenceClearlyMirrored;
+    final clearlyCorrect = structure != null
+        ? !structure.ambiguous && !structure.mirrored
+        : qStructure == null
+            ? referenceClearlyCorrect
+            : qStructure.orientation == _SpatialOrientation.correct
+                ? true
+                : qStructure.orientation == _SpatialOrientation.mirrored
+                    ? false
+                    : referenceClearlyCorrect;
     final orientationState = !policy.validateOrientation
         ? 'AMBIGUOUS'
         : clearlyMirrored
@@ -476,8 +494,10 @@ class HandwritingFormationValidator
     final orderCorrect = signals == null
         ? false
         : signals.strokeOrderScore >= _minimumStrokeOrderScore;
-    final shapeCorrect = qStructure?.shapeCorrect ??
-        correctMatch.distance <= _uppercaseShapeDistanceLimit;
+    final shapeCorrect = structure != null
+        ? structure.failure == null
+        : qStructure?.shapeCorrect ??
+            correctMatch.distance <= _uppercaseShapeDistanceLimit;
     final formationFailsShape = policy.enforceShape && !shapeCorrect;
 
     return FormationValidationResult(
@@ -507,12 +527,15 @@ class HandwritingFormationValidator
       orientationPolicy: policy.orientationPolicy.name,
       orientationState: orientationState,
       matchedValidVariant: correctMatch.variant.name,
+      structure: structure,
       failureReason: clearlyMirrored
-          ? qStructure == null
-              ? 'clearly-closer-to-mirrored-reference'
-              : 'q-descender-on-wrong-side'
+          ? structure != null
+              ? 'n-stem-on-right'
+              : qStructure == null
+                  ? 'clearly-closer-to-mirrored-reference'
+                  : 'q-descender-on-wrong-side'
           : formationFailsShape
-              ? 'q-missing-loop-or-descender-structure'
+              ? structure?.failure ?? 'q-missing-loop-or-descender-structure'
               : null,
       enforceStrokeDirection: policy.enforceStrokeDirection,
       enforceStrokeOrder: policy.enforceStrokeOrder,

@@ -33,7 +33,10 @@ const englishLowercaseFormationPolicies = <String, FormationValidationPolicy>{
   'k': _mirrorSensitive,
   'l': _ambiguous,
   'm': _mirrorSensitive,
-  'n': _mirrorSensitive,
+  'n': FormationValidationPolicy(
+    orientationPolicy: OrientationValidationPolicy.referenceMirror,
+    enforceShape: true,
+  ),
   'o': _ambiguous,
   'p': _pairedMirrorSensitive,
   'q': FormationValidationPolicy(
@@ -47,7 +50,10 @@ const englishLowercaseFormationPolicies = <String, FormationValidationPolicy>{
   'u': _ambiguous,
   'v': _ambiguous,
   'w': _ambiguous,
-  'x': _ambiguous,
+  'x': FormationValidationPolicy(
+    orientationPolicy: OrientationValidationPolicy.symmetricOrAmbiguous,
+    enforceShape: true,
+  ),
   'y': _mirrorSensitive,
   'z': _mirrorSensitive,
 };

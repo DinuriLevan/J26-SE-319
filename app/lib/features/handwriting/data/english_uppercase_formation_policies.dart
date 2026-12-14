@@ -11,11 +11,8 @@ const _mirrorSensitive = FormationValidationPolicy(
 /// Explicit policy for every supported English uppercase character.
 ///
 /// A/H/I/M/O/T/U/V/W/X/Y are horizontally symmetric (or too close to
-/// symmetric for a reliable child-facing rejection). Uppercase S is also
-/// treated as ambiguous because natural differences between its two lobes can
-/// make a correct child-written S score closer to the mirrored reference.
-/// N/Z retain meaningful handed geometry, in addition to the clearly
-/// asymmetric letters.
+/// symmetric for a reliable child-facing rejection). X still requires
+/// crossing diagonals. Q and S use their own structural orientation checks.
 const englishUppercaseFormationPolicies = <String, FormationValidationPolicy>{
   'A': _symmetric,
   'B': _mirrorSensitive,
@@ -42,7 +39,10 @@ const englishUppercaseFormationPolicies = <String, FormationValidationPolicy>{
     useStrokeCorrespondenceForOrientation: true,
   ),
   'R': _mirrorSensitive,
-  'S': _symmetric,
+  'S': FormationValidationPolicy(
+    orientationPolicy: OrientationValidationPolicy.referenceMirror,
+    enforceShape: true,
+  ),
   'T': _symmetric,
   'U': _symmetric,
   'V': FormationValidationPolicy(
@@ -50,7 +50,10 @@ const englishUppercaseFormationPolicies = <String, FormationValidationPolicy>{
     enforceShape: true,
   ),
   'W': _symmetric,
-  'X': _symmetric,
+  'X': FormationValidationPolicy(
+    orientationPolicy: OrientationValidationPolicy.symmetricOrAmbiguous,
+    enforceShape: true,
+  ),
   'Y': _symmetric,
   'Z': FormationValidationPolicy(
     orientationPolicy: OrientationValidationPolicy.referenceMirror,

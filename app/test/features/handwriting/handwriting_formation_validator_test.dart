@@ -18,7 +18,6 @@ void main() {
     'I',
     'M',
     'O',
-    'S',
     'T',
     'U',
     'V',
@@ -106,8 +105,8 @@ void main() {
       sourceSize: sourceSize,
     );
 
-    expect(result.orientationEvaluated, isFalse);
-    expect(result.orientationState, 'AMBIGUOUS');
+    expect(result.orientationEvaluated, isTrue);
+    expect(result.orientationState, 'CORRECT');
     expect(result.formationCorrect, isTrue);
     expect(result.finalCorrect(recognitionCorrect: true), isTrue);
   });
@@ -186,7 +185,7 @@ void main() {
     expect(activelyValidated, containsAll(requiredMirrorSensitive));
     expect(
       activelyValidated.join(),
-      'BCDEFGJKLNPQRZbcdefghjkmnpqrstyz',
+      'BCDEFGJKLNPQRSZbcdefghjkmnpqrstyz',
     );
     expect(notDistinguishable, [
       'A',
@@ -194,7 +193,6 @@ void main() {
       'I',
       'M',
       'O',
-      'S',
       'T',
       'U',
       'V',

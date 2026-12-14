@@ -36,6 +36,22 @@ class PreprocessedHandwriting {
 }
 
 class HandwritingImagePreprocessor {
+  // A narrow uppercase S can lose its two distinct bends at model ink width.
+  // Preserve all points and their order, widening only the off-screen rendering.
+  Future<PreprocessedHandwriting?> resampleNarrowS(
+      List<List<ui.Offset>> strokes, ui.Size size) async {
+    final bounds = strokes
+        .expand((path) => path)
+        .map((p) => ui.Rect.fromPoints(p, p))
+        .reduce((a, b) => a.expandToInclude(b));
+    if (bounds.width <= 0 || bounds.width >= bounds.height * .85) return null;
+    final stretch = (bounds.height * .9 / bounds.width).clamp(1.0, 1.55);
+    return preprocessStrokes(strokes: [
+      for (final path in strokes)
+        [for (final p in path) ui.Offset(p.dx * stretch, p.dy)]
+    ], sourceSize: size);
+  }
+
   const HandwritingImagePreprocessor();
 
   static const int defaultOutputSize = 224;
