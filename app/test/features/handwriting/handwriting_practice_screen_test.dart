@@ -135,10 +135,23 @@ void main() {
       ),
     );
 
-    await tester.drag(
-      find.byKey(const ValueKey('handwriting-practice-canvas')),
-      const Offset(80, 120),
-    );
+    await _writeAlignedA(tester, verticalShift: -.21);
+    await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
+    await tester.runAsync(() async {
+      for (var attempt = 0;
+          attempt < 100 && classifier.receivedModelType == null;
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Try writing a little lower.'), findsOneWidget);
+    expect(speech.retryCalls, 1);
+    await tester.tap(find.byKey(const ValueKey('try-again')));
+    await tester.pumpAndSettle();
+    classifier.receivedModelType = null;
+    speech.retryCalls = 0;
+    await _writeAlignedA(tester);
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
     await tester.pump();
@@ -273,10 +286,7 @@ void main() {
       ),
     );
 
-    await tester.drag(
-      find.byKey(const ValueKey('handwriting-practice-canvas')),
-      const Offset(80, 120),
-    );
+    await _writeAlignedA(tester);
     await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
     await tester.runAsync(() async {
       for (var attempt = 0;
@@ -321,9 +331,14 @@ void main() {
         .getRect(find.byKey(const ValueKey('handwriting-practice-canvas')));
     final path = sinhalaStrokes['අ']!.strokes.single.buildPath(canvas.size);
     final metric = path.computeMetrics().single;
-    Offset at(double t) =>
-        canvas.topLeft +
-        metric.getTangentForOffset(metric.length * t)!.position;
+    final bounds = path.getBounds();
+    final scale = canvas.height * .465 / bounds.height;
+    Offset at(double t) {
+      final point = metric.getTangentForOffset(metric.length * t)!.position;
+      return Offset(canvas.center.dx + (point.dx - bounds.center.dx) * scale,
+          canvas.top + canvas.height * .35 + (point.dy - bounds.top) * scale);
+    }
+
     final pen = await tester.startGesture(at(0));
     for (var i = 1; i <= 120; i++) {
       await pen.moveTo(at(i / 120));
@@ -347,4 +362,25 @@ void main() {
     expect(speech.successCalls, 0);
     expect(speech.retryCalls, 0);
   });
+}
+
+Future<void> _writeAlignedA(WidgetTester tester,
+    {double verticalShift = 0}) async {
+  final canvas =
+      tester.getRect(find.byKey(const ValueKey('handwriting-practice-canvas')));
+  Offset at(double x, double y) =>
+      canvas.topLeft +
+      Offset(canvas.width * x, canvas.height * (y + verticalShift));
+  for (final points in [
+    [at(.35, .75), at(.5, .25), at(.65, .75)],
+    [at(.43, .52), at(.57, .52)],
+  ]) {
+    final pen = await tester.startGesture(points.first);
+    for (var i = 1; i < points.length; i++) {
+      for (var step = 1; step <= 12; step++) {
+        await pen.moveTo(Offset.lerp(points[i - 1], points[i], step / 12)!);
+      }
+    }
+    await pen.up();
+  }
 }

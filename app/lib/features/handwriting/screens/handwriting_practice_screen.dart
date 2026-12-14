@@ -11,6 +11,7 @@ import '../services/handwriting_classifier.dart';
 import '../services/handwriting_debug_config.dart';
 import '../services/handwriting_feedback_speech_service.dart';
 import '../services/handwriting_formation_validator.dart';
+import '../services/handwriting_guideline_validator.dart';
 import '../services/handwriting_image_preprocessor.dart';
 import '../services/sinhala_recognition.dart';
 import '../widgets/handwriting_guideline_painter.dart';
@@ -48,8 +49,18 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   late final bool _ownsClassifier;
   HandwritingPrediction? _prediction;
   FormationValidationResult? _formationResult;
+  String? _guidelineFeedback;
+  bool _attemptCorrect = false;
   String? _errorMessage;
   bool _isSubmitting = false;
+
+  HandwritingGuidelineLayout get _guidelineLayout => switch (widget.modelType) {
+        HandwritingModelType.englishUppercase =>
+          HandwritingGuidelineLayout.uppercase,
+        HandwritingModelType.englishLowercase =>
+          HandwritingGuidelineLayout.lowercase,
+        HandwritingModelType.sinhala => HandwritingGuidelineLayout.sinhala,
+      };
 
   @override
   void initState() {
@@ -176,9 +187,30 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
           prediction.confidence >= HandwritingClassifier.confidenceThreshold;
       final recognitionCorrect =
           prediction.character == widget.character && confidenceAccepted;
-      final finalCorrect = formation.finalCorrect(
+      final existingCorrect = formation.finalCorrect(
         recognitionCorrect: recognitionCorrect,
       );
+      final guideline = const HandwritingGuidelineValidator().validate(
+        target: widget.character,
+        layout: _guidelineLayout,
+        canvasSize: canvasBox.size,
+        strokes: _penStrokes,
+      );
+      final finalCorrect = existingCorrect && guideline.isValid;
+      final guidelineFeedback =
+          existingCorrect ? guideline.feedback(_guidelineLayout) : null;
+      assert(() {
+        if (HandwritingDebugConfig.enabled) {
+          final unicode = widget.character.runes
+              .map((r) => 'U+${r.toRadixString(16).toUpperCase()}')
+              .join(' ');
+          debugPrint('[Handwriting guidelines] target=${widget.character} '
+              '$unicode predicted=${prediction.character} confidence=${prediction.confidence} '
+              'formation=${formation.formationCorrect} orientation=${formation.orientationCorrect} '
+              'valid=${guideline.isValid} final=$finalCorrect ${guideline.diagnostics}');
+        }
+        return true;
+      }());
       if (HandwritingDebugConfig.enabled) {
         final structure = formation.structure;
         if (widget.modelType == HandwritingModelType.sinhala) {
@@ -299,6 +331,8 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
         setState(() {
           _prediction = prediction;
           _formationResult = formation;
+          _guidelineFeedback = guidelineFeedback;
+          _attemptCorrect = finalCorrect;
         });
       } else {
         // Keep the full recognition result in state for debugging/research,
@@ -312,6 +346,7 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
           MaterialPageRoute<EnglishHandwritingResultAction>(
             builder: (_) => EnglishHandwritingResultScreen(
               isCorrect: finalCorrect,
+              guidelineFeedback: guidelineFeedback,
               feedbackSpeechService: widget.feedbackSpeechService,
             ),
           ),
@@ -432,14 +467,7 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                       onPanStart: _isSubmitting ? null : _startStroke,
                       onPanUpdate: _isSubmitting ? null : _continueStroke,
                       child: RuledHandwritingBackground(
-                        layout: switch (widget.modelType) {
-                          HandwritingModelType.englishUppercase =>
-                            HandwritingGuidelineLayout.uppercase,
-                          HandwritingModelType.englishLowercase =>
-                            HandwritingGuidelineLayout.lowercase,
-                          HandwritingModelType.sinhala =>
-                            HandwritingGuidelineLayout.sinhala,
-                        },
+                        layout: _guidelineLayout,
                         child: RepaintBoundary(
                           key: _canvasKey,
                           child: Stack(
@@ -474,6 +502,8 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                             target: widget.character,
                             prediction: prediction,
                             formation: _formationResult!,
+                            isCorrect: _attemptCorrect,
+                            guidelineFeedback: _guidelineFeedback,
                           )
                         : errorMessage != null
                             ? _PracticeMessage(
@@ -526,25 +556,28 @@ class _PredictionResultCard extends StatelessWidget {
     required this.target,
     required this.prediction,
     required this.formation,
+    required this.isCorrect,
+    this.guidelineFeedback,
   });
 
   final String target;
   final HandwritingPrediction prediction;
   final FormationValidationResult formation;
+  final bool isCorrect;
+  final String? guidelineFeedback;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final recognitionCorrect = prediction.character == target &&
         prediction.confidence >= HandwritingClassifier.confidenceThreshold;
-    final isCorrect = formation.finalCorrect(
-      recognitionCorrect: recognitionCorrect,
-    );
-    final statusMessage = recognitionCorrect && !formation.formationCorrect
-        ? formation.feedback ?? 'Good try! Check the direction of the letter.'
-        : isCorrect
-            ? '✓ Correct!'
-            : 'Needs Practice — Try Again';
+    final statusMessage = guidelineFeedback ??
+        (recognitionCorrect && !formation.formationCorrect
+            ? formation.feedback ??
+                'Good try! Check the direction of the letter.'
+            : isCorrect
+                ? '✓ Correct!'
+                : 'Needs Practice — Try Again');
     final statusColor =
         isCorrect ? Colors.green.shade700 : Colors.orange.shade800;
 

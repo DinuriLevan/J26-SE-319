@@ -11,10 +11,12 @@ class EnglishHandwritingResultScreen extends StatefulWidget {
   const EnglishHandwritingResultScreen({
     super.key,
     required this.isCorrect,
+    this.guidelineFeedback,
     this.feedbackSpeechService,
   });
 
   final bool isCorrect;
+  final String? guidelineFeedback;
   final HandwritingFeedbackSpeechClient? feedbackSpeechService;
 
   @override
@@ -150,6 +152,15 @@ class _EnglishHandwritingResultScreenState
                   ),
                   textAlign: TextAlign.center,
                 ),
+                if (!widget.isCorrect && widget.guidelineFeedback != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      widget.guidelineFeedback!,
+                      style: theme.textTheme.titleMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 const Spacer(),
                 if (widget.isCorrect) ...[
                   FilledButton.icon(
