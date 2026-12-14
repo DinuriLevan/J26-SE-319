@@ -1,6 +1,22 @@
 # Sinhala replacement decision
 
-**Keep production unchanged.** The candidate has much better replay recall but fails the requested rejection and independent real-world validation requirements. No model or label files were changed. See ../sinhala_original_2c44a442/ROLLBACK.md for the verified backup.
+**The candidate was installed after the user's conditional approval.** It improved every supplied screenshot-derived CNN result and had substantially better replay and same-test-set scores. The original production model is retained unchanged at `../sinhala_original_2c44a442/`.
+
+The evaluation remains provisional: 488/492 candidate test images occur in the legacy training folder, no writer IDs or independent writer cohort were available, and screenshots do not preserve touch order or pen lifts. The candidate had one more confident wrong prediction on the 492-image comparison (14 vs 13); wrong-target FPR changed from 0.0755% to 0.0813%. This is a small observed increase, not evidence that regressions are impossible. Collect an independent writer-held-out canvas set before treating the reported 92.07% as expected real-world accuracy. See ../sinhala_original_2c44a442/ROLLBACK.md for the verified rollback.
+
+## Supplied screenshot crops
+
+The white canvas regions were cropped from the five screenshots and normalized with a Python reproduction of the raster preprocessor. These are not the exact app inputs: screenshots cannot recover touch coordinates, stroke order, pen lifts, or the original 9 px vector rendering.
+
+| Target | Original top class / probability | Candidate top class / probability |
+|---|---:|---:|
+| ඇ | ඇ / 55.78% | ඇ / 74.58% |
+| ඈ | ඈ / 48.27% | ඈ / 96.14% |
+| ශ | ශ / 82.94% | ශ / 99.95% |
+| ක | ක / 64.89% | ක / 99.95% |
+| ඩ | ඩ / 72.04% | ඩ / 99.99% |
+
+Label order is correct for these crops. The unchanged 70% confidence gate explains three original CNN rejections (ඇ, ඈ, ක); the other two crop predictions were above threshold even though their screenshots show rejection. Their final gate cannot be determined from screenshot pixels because the original stroke sequences are unavailable; formation/orientation validation remains a possibility and was not bypassed.
 
 ## Android emulator 5554
 

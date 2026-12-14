@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:crypto/crypto.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
 import '../models/handwriting_prediction.dart';
@@ -170,6 +171,8 @@ class HandwritingClassifier implements HandwritingClassifierClient {
     required HandwritingPrediction prediction,
     required PreprocessedHandwriting handwriting,
   }) {
+    final targetIndex = model.labels.indexOf(target);
+    final targetProbability = prediction.rawScores[targetIndex];
     final topScores = <String>[];
     for (var index = 0; index < prediction.topPredictions.length; index++) {
       final score = prediction.topPredictions[index];
@@ -213,8 +216,12 @@ class HandwritingClassifier implements HandwritingClassifierClient {
           .map((r) => 'U+${r.toRadixString(16).padLeft(4, '0').toUpperCase()}')
           .join(' ');
       debugPrint('[Sinhala] ModelAssetPath=${modelType.modelAsset} '
+          'ModelSha256=${model.modelSha256} '
           'TargetUnicode=${unicode(target)} PredictedUnicode=${unicode(prediction.character)} '
-          'PredictedClassIndex=${prediction.predictedIndex} ModelLabelCount=${model.labels.length} '
+          'TargetClassIndex=$targetIndex TargetProbability=${targetProbability.toStringAsFixed(6)} '
+          'PredictedClassIndex=${prediction.predictedIndex} '
+          'ConfidenceThreshold=${confidenceThreshold.toStringAsFixed(2)} '
+          'ModelLabelCount=${model.labels.length} '
           'ModelInputShape=${model.inputShape} ModelOutputShape=${model.outputShape} '
           'InputDataType=${model.inputType.name} OutputDataType=${model.outputType.name} '
           'InputPixelRange=$minimumInput..$maximumInput ModelInputPixelRange=0..255 '
@@ -319,10 +326,12 @@ class HandwritingClassifier implements HandwritingClassifierClient {
       stage = 'InterpreterInitializationFailure';
       // Load bytes separately so asset lookup and native initialization errors
       // can be diagnosed independently. Use the same bundle for both assets.
-      interpreter = Interpreter.fromBuffer(modelData.buffer.asUint8List(
+      final modelBytes = modelData.buffer.asUint8List(
         modelData.offsetInBytes,
         modelData.lengthInBytes,
-      ));
+      );
+      final modelSha256 = sha256.convert(modelBytes).toString();
+      interpreter = Interpreter.fromBuffer(modelBytes);
       stage = 'TensorShapeMismatch';
       final inputs = interpreter.getInputTensors();
       final outputs = interpreter.getOutputTensors();
@@ -341,6 +350,7 @@ class HandwritingClassifier implements HandwritingClassifierClient {
             'LabelsAssetPath=${modelType.labelsAsset} '
             'ModelAssetLoaded=true LabelsAssetLoaded=true '
             'InterpreterInitialized=true '
+            'ModelSha256=$modelSha256 '
             'InputTensorShape=${input.shape} InputTensorType=${input.type.name} '
             'OutputTensorShape=${output.shape} OutputTensorType=${output.type.name} '
             'LabelCount=${labels.length}');
@@ -375,6 +385,7 @@ class HandwritingClassifier implements HandwritingClassifierClient {
 
       return _LoadedHandwritingModel(
         interpreter: interpreter,
+        modelSha256: modelSha256,
         labels: labels,
         inputShape: List<int>.unmodifiable(input.shape),
         inputWidth: input.shape[2],
@@ -418,6 +429,7 @@ class HandwritingClassifier implements HandwritingClassifierClient {
 class _LoadedHandwritingModel {
   const _LoadedHandwritingModel({
     required this.interpreter,
+    required this.modelSha256,
     required this.labels,
     required this.inputShape,
     required this.inputWidth,
@@ -431,6 +443,7 @@ class _LoadedHandwritingModel {
   });
 
   final Interpreter interpreter;
+  final String modelSha256;
   final List<String> labels;
   final List<int> inputShape;
   final int inputWidth;

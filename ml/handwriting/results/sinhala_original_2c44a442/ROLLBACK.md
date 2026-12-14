@@ -1,6 +1,6 @@
 # Sinhala production snapshot
 
-This is the original production model and matching label file. The Dart files record the preprocessing configuration at backup time, including the 9 px primary render and the 6 px same-class retry. No rollback is needed while these files match production.
+This folder preserves the original Sinhala model and matching labels. The candidate model is currently installed at `app/assets/models/handwriting/sinhala_model.tflite` (SHA-256 `772D9B607796BCFBA6E57D6F19B6A228312697B8190F722588EFCEE11D8F4CFA`); the labels remain byte-identical. The Dart files record the preprocessing configuration at backup time, including the 9 px primary render and the 6 px same-class retry.
 
 To roll back a future model swap, run from the repository root in PowerShell after preserving the newer files. These commands verify the backup before copying. They leave the Dart source and all English files untouched.
 

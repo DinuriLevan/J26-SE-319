@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -45,7 +47,6 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   late final bool _ownsClassifier;
   HandwritingPrediction? _prediction;
   FormationValidationResult? _formationResult;
-  ui.Image? _debugModelInput;
   String? _errorMessage;
   bool _isSubmitting = false;
 
@@ -60,7 +61,6 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
 
   @override
   void dispose() {
-    _debugModelInput?.dispose();
     if (_ownsClassifier) _classifier.dispose();
     super.dispose();
   }
@@ -68,7 +68,6 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   void _startStroke(DragStartDetails details) {
     if (_isSubmitting) return;
     setState(() {
-      _replaceDebugImage(null);
       _prediction = null;
       _formationResult = null;
       _errorMessage = null;
@@ -85,7 +84,6 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
     if (_isSubmitting) return;
     setState(() {
       _penStrokes.clear();
-      _replaceDebugImage(null);
       _prediction = null;
       _formationResult = null;
       _errorMessage = null;
@@ -121,12 +119,7 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
         outputStrokeWidth: widget.modelType.modelInputStrokeWidth,
       );
       if (HandwritingDebugConfig.enabled) {
-        final debugImage = await _preprocessor.createDebugImage(handwriting);
-        if (!mounted) {
-          debugImage.dispose();
-          return;
-        }
-        setState(() => _replaceDebugImage(debugImage));
+        await _exportDebugImage(handwriting);
       }
       var prediction = await _classifier.predict(
         modelType: widget.modelType,
@@ -156,13 +149,8 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
           if (second.character == prediction.character &&
               second.confidence > prediction.confidence) {
             prediction = second;
-            if (HandwritingDebugConfig.enabled && mounted) {
-              final preview = await _preprocessor.createDebugImage(alternate);
-              if (!mounted) {
-                preview.dispose();
-                return;
-              }
-              setState(() => _replaceDebugImage(preview));
+            if (HandwritingDebugConfig.enabled) {
+              await _exportDebugImage(alternate);
             }
           }
         }
@@ -178,13 +166,8 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
             expectedCharacter: widget.character);
         if (retry != null) {
           prediction = retry.prediction;
-          if (HandwritingDebugConfig.enabled && mounted) {
-            final preview = await _preprocessor.createDebugImage(retry.image);
-            if (!mounted) {
-              preview.dispose();
-              return;
-            }
-            setState(() => _replaceDebugImage(preview));
+          if (HandwritingDebugConfig.enabled) {
+            await _exportDebugImage(retry.image);
           }
         }
       }
@@ -242,6 +225,7 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
               'PredictedUnicode=${unicode(prediction.character)}\n'
               'PredictedClassIndex=${prediction.predictedIndex}\n'
               'CNNConfidence=${prediction.confidence}\n'
+              'ConfidenceThreshold=${HandwritingClassifier.confidenceThreshold}\n'
               'Top5Predictions=$topFive\n'
               'RawStrokeCount=${_penStrokes.length}\n'
               'ExpectedStrokeCount=${formation.expectedStrokeCount ?? 'not-evaluated'}\n'
@@ -359,16 +343,36 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
     }
   }
 
-  void _replaceDebugImage(ui.Image? image) {
-    if (identical(_debugModelInput, image)) return;
-    _debugModelInput?.dispose();
-    _debugModelInput = image;
+  Future<void> _exportDebugImage(
+    PreprocessedHandwriting handwriting,
+  ) async {
+    final image = await _preprocessor.createDebugImage(handwriting);
+    try {
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (png == null) {
+        throw StateError('Could not encode the model input as PNG.');
+      }
+      final directory = await getTemporaryDirectory();
+      final file = File(
+        '${directory.path}${Platform.pathSeparator}'
+        'handwriting_input_${DateTime.now().microsecondsSinceEpoch}.png',
+      );
+      await file.writeAsBytes(
+        png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+        flush: true,
+      );
+      debugPrint(
+        '[Handwriting debug] ExactModelInputPng=${file.path} '
+        'Dimensions=${handwriting.width}x${handwriting.height}',
+      );
+    } finally {
+      image.dispose();
+    }
   }
 
   void _resetAfterEnglishResult() {
     setState(() {
       _penStrokes.clear();
-      _replaceDebugImage(null);
       _prediction = null;
       _formationResult = null;
       _errorMessage = null;
@@ -439,17 +443,6 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                                   inkColor: Colors.black,
                                 ),
                               ),
-                              if (HandwritingDebugConfig.enabled &&
-                                  _debugModelInput != null)
-                                Positioned(
-                                  right: 10,
-                                  bottom: 10,
-                                  child: IgnorePointer(
-                                    child: _ModelInputDebugPreview(
-                                      image: _debugModelInput!,
-                                    ),
-                                  ),
-                                ),
                             ],
                           ),
                         ),
@@ -625,46 +618,4 @@ class _PracticePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PracticePainter oldDelegate) => true;
-}
-
-class _ModelInputDebugPreview extends StatelessWidget {
-  const _ModelInputDebugPreview({required this.image});
-
-  final ui.Image image;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.redAccent, width: 2),
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'DEBUG 224×224 input',
-              style: TextStyle(
-                color: Colors.redAccent,
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 2),
-            RawImage(
-              image: image,
-              width: 112,
-              height: 112,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.none,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
