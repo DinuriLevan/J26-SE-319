@@ -13,6 +13,7 @@ import '../services/handwriting_feedback_speech_service.dart';
 import '../services/handwriting_formation_validator.dart';
 import '../services/handwriting_image_preprocessor.dart';
 import '../services/sinhala_recognition.dart';
+import '../widgets/handwriting_guideline_painter.dart';
 import 'english_handwriting_result_screen.dart';
 
 class HandwritingPracticeScreen extends StatefulWidget {
@@ -430,10 +431,17 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                       behavior: HitTestBehavior.opaque,
                       onPanStart: _isSubmitting ? null : _startStroke,
                       onPanUpdate: _isSubmitting ? null : _continueStroke,
-                      child: RepaintBoundary(
-                        key: _canvasKey,
-                        child: ColoredBox(
-                          color: Colors.white,
+                      child: RuledHandwritingBackground(
+                        layout: switch (widget.modelType) {
+                          HandwritingModelType.englishUppercase =>
+                            HandwritingGuidelineLayout.uppercase,
+                          HandwritingModelType.englishLowercase =>
+                            HandwritingGuidelineLayout.lowercase,
+                          HandwritingModelType.sinhala =>
+                            HandwritingGuidelineLayout.sinhala,
+                        },
+                        child: RepaintBoundary(
+                          key: _canvasKey,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
@@ -452,25 +460,30 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: widget.modelType == HandwritingModelType.sinhala &&
-                        prediction != null
-                    ? _PredictionResultCard(
-                        key: const ValueKey('prediction-result'),
-                        target: widget.character,
-                        prediction: prediction,
-                        formation: _formationResult!,
-                      )
-                    : errorMessage != null
-                        ? _PracticeMessage(
-                            key: const ValueKey('prediction-error'),
-                            message: errorMessage,
+              // Reserve the feedback area so showing a result cannot resize the
+              // canvas and move its guidelines (or existing stroke coordinates).
+              SizedBox(
+                height: 92,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: widget.modelType == HandwritingModelType.sinhala &&
+                            prediction != null
+                        ? _PredictionResultCard(
+                            key: const ValueKey('prediction-result'),
+                            target: widget.character,
+                            prediction: prediction,
+                            formation: _formationResult!,
                           )
-                        : const SizedBox.shrink(),
+                        : errorMessage != null
+                            ? _PracticeMessage(
+                                key: const ValueKey('prediction-error'),
+                                message: errorMessage,
+                              )
+                            : const SizedBox.shrink(),
+                  ),
+                ),
               ),
-              if (_prediction != null || _errorMessage != null)
-                const SizedBox(height: 12),
               Column(
                 children: [
                   OutlinedButton.icon(
