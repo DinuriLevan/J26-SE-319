@@ -418,30 +418,13 @@ class _PredictionResultCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: statusColor.withValues(alpha: 0.35)),
         ),
-        child: Column(
-          children: [
-            Text(
-              'Target: $target   Prediction: ${prediction.character}',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Confidence: ${(prediction.confidence * 100).round()}%',
-              style: theme.textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              statusMessage,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: statusColor,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+        child: Text(
+          statusMessage,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: statusColor,
+            fontWeight: FontWeight.bold,
+          ),
+          textAlign: TextAlign.center,
         ),
       ),
     );

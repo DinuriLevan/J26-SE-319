@@ -80,7 +80,7 @@ flutter:
     # Speech component: one picture per practice word (Twemoji, CC-BY 4.0, see ATTRIBUTION.md)
     - assets/speech/pictures/
     - assets/models/math_memory/
-    - assets/models/
+    - assets/models/handwriting/
     - assets/spelling/
     - assets/spelling/model/
     - assets/spelling/model_si/

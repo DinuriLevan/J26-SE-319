@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
@@ -16,21 +14,16 @@ enum HandwritingModelType {
 }
 
 extension HandwritingModelTypeAssets on HandwritingModelType {
-  String get modelAsset => switch (this) {
-        HandwritingModelType.englishUppercase =>
-          'assets/models/english_uppercase_model.tflite',
-        HandwritingModelType.englishLowercase =>
-          'assets/models/english_lowercase_model.tflite',
-        HandwritingModelType.sinhala => 'assets/models/sinhala_model.tflite',
+  static const _assetDirectory = 'assets/models/handwriting';
+
+  String get _assetStem => switch (this) {
+        HandwritingModelType.englishUppercase => 'english_uppercase',
+        HandwritingModelType.englishLowercase => 'english_lowercase',
+        HandwritingModelType.sinhala => 'sinhala',
       };
 
-  String get labelsAsset => switch (this) {
-        HandwritingModelType.englishUppercase =>
-          'assets/models/english_uppercase_labels.txt',
-        HandwritingModelType.englishLowercase =>
-          'assets/models/english_lowercase_labels.txt',
-        HandwritingModelType.sinhala => 'assets/models/sinhala_labels.txt',
-      };
+  String get modelAsset => '$_assetDirectory/${_assetStem}_model.tflite';
+  String get labelsAsset => '$_assetDirectory/${_assetStem}_labels.txt';
 
   /// Matches the median ink width measured in each processed training set.
   /// This affects only the clean off-screen image supplied to TFLite.
@@ -87,20 +80,16 @@ class HandwritingClassifier implements HandwritingClassifierClient {
     }
 
     final model = await _modelFor(modelType);
+    if (_disposed) {
+      throw const HandwritingClassifierException(
+        'Handwriting recognition is unavailable right now.',
+      );
+    }
     if (!model.labels.contains(expectedCharacter)) {
       throw HandwritingClassifierException(
         'Recognition is not available for “$expectedCharacter” yet.',
       );
     }
-    if (handwriting.width != model.inputWidth ||
-        handwriting.height != model.inputHeight ||
-        handwriting.rgbBytes.length !=
-            model.inputWidth * model.inputHeight * 3) {
-      throw HandwritingClassifierException(
-        'Expected an RGB ${model.inputWidth}×${model.inputHeight} image.',
-      );
-    }
-
     if (HandwritingDebugConfig.enabled) {
       debugPrint(
         '[Handwriting debug] Selected model: ${modelType.name} '
@@ -108,15 +97,20 @@ class HandwritingClassifier implements HandwritingClassifierClient {
       );
     }
 
-    final inputBytes = switch (model.inputType) {
-      TensorType.float32 => _floatInputBytes(handwriting.rgbBytes),
-      TensorType.uint8 => handwriting.rgbBytes,
-      _ => throw HandwritingClassifierException(
-          'Unsupported model input type: ${model.inputType}.',
-        ),
-    };
-
     try {
+      if (handwriting.width != model.inputWidth ||
+          handwriting.height != model.inputHeight ||
+          handwriting.rgbBytes.length !=
+              model.inputWidth * model.inputHeight * 3) {
+        throw StateError(
+          'Input shape mismatch: expected ${model.inputShape}, received '
+          '${handwriting.width}×${handwriting.height} with '
+          '${handwriting.rgbBytes.length} RGB bytes.',
+        );
+      }
+      final inputBytes = model.inputType == TensorType.float32
+          ? _floatInputBytes(handwriting.rgbBytes)
+          : handwriting.rgbBytes;
       model.interpreter.getInputTensor(0).data = inputBytes;
       model.interpreter.invoke();
       final rawScores = _readOutputScores(model);
@@ -157,9 +151,11 @@ class HandwritingClassifier implements HandwritingClassifierClient {
       }
       return prediction;
     } catch (error, stackTrace) {
-      debugPrint('[Handwriting] TFLite inference failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (error is HandwritingClassifierException) rethrow;
+      if (kDebugMode) {
+        debugPrint('[Handwriting] SelectedModelType=${modelType.name} '
+            'ModelAssetPath=${modelType.modelAsset} InferenceError=$error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
       throw const HandwritingClassifierException(
         'The handwriting could not be checked. Please try again.',
       );
@@ -292,63 +288,78 @@ class HandwritingClassifier implements HandwritingClassifierClient {
     HandwritingModelType modelType,
   ) async {
     Interpreter? interpreter;
+    var stage = 'MissingModelAsset';
+    var modelAssetLoaded = false;
+    var labelsAssetLoaded = false;
     try {
-      interpreter = await Interpreter.fromAsset(modelType.modelAsset);
-      final inputs = interpreter.getInputTensors();
-      final outputs = interpreter.getOutputTensors();
-      if (inputs.length != 1 || outputs.length != 1) {
-        throw const HandwritingClassifierException(
-          'The model must have exactly one input and one output.',
-        );
-      }
-
-      final input = inputs.single;
-      final output = outputs.single;
-      if (input.shape.length != 4 ||
-          input.shape[0] != 1 ||
-          input.shape[3] != 3) {
-        throw HandwritingClassifierException(
-          'Unexpected model input shape: ${input.shape}.',
-        );
-      }
-      if (input.type != TensorType.float32 && input.type != TensorType.uint8) {
-        throw HandwritingClassifierException(
-          'Unsupported model input type: ${input.type}.',
-        );
-      }
-      if (output.shape.length != 2 || output.shape[0] != 1) {
-        throw HandwritingClassifierException(
-          'Unexpected model output shape: ${output.shape}.',
-        );
-      }
-      if (output.type != TensorType.float32 &&
-          output.type != TensorType.uint8) {
-        throw HandwritingClassifierException(
-          'Unsupported model output type: ${output.type}.',
-        );
-      }
-
+      final modelData = await _assetBundle.load(modelType.modelAsset);
+      modelAssetLoaded = true;
+      stage = 'MissingLabelsAsset';
       final labelsText = await _assetBundle.loadString(modelType.labelsAsset);
+      labelsAssetLoaded = true;
       final labels = labelsText
           .split(RegExp(r'\r?\n'))
           .map((label) => label.trim())
           .where((label) => label.isNotEmpty)
           .toList(growable: false);
+
+      stage = 'InterpreterInitializationFailure';
+      // Load bytes separately so asset lookup and native initialization errors
+      // can be diagnosed independently. Use the same bundle for both assets.
+      interpreter = Interpreter.fromBuffer(modelData.buffer.asUint8List(
+        modelData.offsetInBytes,
+        modelData.lengthInBytes,
+      ));
+      stage = 'TensorShapeMismatch';
+      final inputs = interpreter.getInputTensors();
+      final outputs = interpreter.getOutputTensors();
+      if (inputs.length != 1 || outputs.length != 1) {
+        throw StateError(
+          'Expected one input and one output, got ${inputs.length} and '
+          '${outputs.length}.',
+        );
+      }
+
+      final input = inputs.single;
+      final output = outputs.single;
+      if (kDebugMode) {
+        debugPrint('[Handwriting] SelectedModelType=${modelType.name} '
+            'ModelAssetPath=${modelType.modelAsset} '
+            'LabelsAssetPath=${modelType.labelsAsset} '
+            'ModelAssetLoaded=true LabelsAssetLoaded=true '
+            'InterpreterInitialized=true '
+            'InputTensorShape=${input.shape} InputTensorType=${input.type.name} '
+            'OutputTensorShape=${output.shape} OutputTensorType=${output.type.name} '
+            'LabelCount=${labels.length}');
+      }
+      const size = HandwritingImagePreprocessor.defaultOutputSize;
+      const expectedInput = [1, size, size, 3];
+      if (!listEquals(input.shape, expectedInput)) {
+        throw StateError('Expected input $expectedInput, got ${input.shape}.');
+      }
+      if (output.shape.length != 2 ||
+          output.shape[0] != 1 ||
+          output.shape[1] <= 0) {
+        throw StateError('Expected output [1, classes], got ${output.shape}.');
+      }
+      stage = 'TensorDataTypeMismatch';
+      if (input.type != TensorType.float32 && input.type != TensorType.uint8) {
+        throw StateError('Unsupported model input type: ${input.type}.');
+      }
+      if (output.type != TensorType.float32 &&
+          output.type != TensorType.uint8) {
+        throw StateError('Unsupported model output type: ${output.type}.');
+      }
+
+      stage = 'LabelCountMismatch';
       final outputClasses = output.shape[1];
       if (labels.length != outputClasses) {
-        throw HandwritingClassifierException(
+        throw StateError(
           'Label count ${labels.length} does not match the model output '
           'class count $outputClasses for ${modelType.name}.',
         );
       }
 
-      debugPrint(
-        '[Handwriting] Loaded ${modelType.name}: '
-        'input=${input.shape} ${input.type} '
-        'quantization(scale=${input.params.scale}, '
-        'zeroPoint=${input.params.zeroPoint}), '
-        'output=${output.shape} ${output.type}.',
-      );
       return _LoadedHandwritingModel(
         interpreter: interpreter,
         labels: labels,
@@ -363,10 +374,16 @@ class HandwritingClassifier implements HandwritingClassifierClient {
         outputType: output.type,
       );
     } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('[Handwriting] SelectedModelType=${modelType.name} '
+            'ModelAssetPath=${modelType.modelAsset} '
+            'LabelsAssetPath=${modelType.labelsAsset} '
+            'ModelAssetLoaded=$modelAssetLoaded LabelsAssetLoaded=$labelsAssetLoaded '
+            'InterpreterInitialized=${interpreter != null} '
+            'InitializationError=$stage: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
       interpreter?.close();
-      debugPrint('[Handwriting] Failed to load ${modelType.name}: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (error is HandwritingClassifierException) rethrow;
       throw const HandwritingClassifierException(
         'Handwriting recognition is unavailable right now.',
       );
@@ -381,14 +398,7 @@ class HandwritingClassifier implements HandwritingClassifierClient {
       model.interpreter.close();
     }
     _loadedModels.clear();
-    for (final pending in _loadingModels.values) {
-      unawaited(
-        pending.then<void>((model) {
-          if (!model.interpreter.isDeleted) model.interpreter.close();
-        }).catchError((Object _) {}),
-      );
-    }
-    _loadingModels.clear();
+    // The owning _modelFor call closes a pending interpreter on completion.
   }
 }
 

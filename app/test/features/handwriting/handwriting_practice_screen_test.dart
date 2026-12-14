@@ -331,6 +331,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('✓ Correct!'), findsOneWidget);
+    expect(classifier.receivedModelType, HandwritingModelType.sinhala);
+    expect(find.textContaining('Prediction:'), findsNothing);
+    expect(find.textContaining('Confidence:'), findsNothing);
     expect(find.text('Great job!'), findsNothing);
     expect(speech.successCalls, 0);
     expect(speech.retryCalls, 0);

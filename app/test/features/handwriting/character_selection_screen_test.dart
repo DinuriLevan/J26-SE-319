@@ -3,6 +3,7 @@ import 'package:akurin/features/handwriting/english_handwriting_screen.dart';
 import 'package:akurin/features/handwriting/screens/character_demonstration_screen.dart';
 import 'package:akurin/features/handwriting/screens/english_handwriting_result_screen.dart';
 import 'package:akurin/features/handwriting/screens/handwriting_practice_screen.dart';
+import 'package:akurin/features/handwriting/services/handwriting_classifier.dart';
 import 'package:akurin/features/handwriting/sinhala_handwriting_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +91,16 @@ void main() {
       await tester.tap(find.text('My Turn!'));
       await tester.pumpAndSettle();
       expect(find.byType(HandwritingPracticeScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<HandwritingPracticeScreen>(
+              find.byType(HandwritingPracticeScreen),
+            )
+            .modelType,
+        section == 0
+            ? HandwritingModelType.englishUppercase
+            : HandwritingModelType.englishLowercase,
+      );
 
       Navigator.of(
         tester.element(find.byType(HandwritingPracticeScreen)),

@@ -11,7 +11,7 @@ import 'package:integration_test/integration_test.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('runs real TFLite diagnostics for representative English input',
+  testWidgets('runs real TFLite inference across handwriting categories',
       (tester) async {
     const preprocessor = HandwritingImagePreprocessor();
     final classifier = HandwritingClassifier();
@@ -19,6 +19,8 @@ void main() {
 
     const cases = <(String, HandwritingModelType)>[
       ('A', HandwritingModelType.englishUppercase),
+      ('අ', HandwritingModelType.sinhala),
+      ('a', HandwritingModelType.englishLowercase),
       ('B', HandwritingModelType.englishUppercase),
       ('C', HandwritingModelType.englishUppercase),
       ('D', HandwritingModelType.englishUppercase),
@@ -31,7 +33,6 @@ void main() {
       ('W', HandwritingModelType.englishUppercase),
       ('Y', HandwritingModelType.englishUppercase),
       ('Z', HandwritingModelType.englishUppercase),
-      ('a', HandwritingModelType.englishLowercase),
       ('b', HandwritingModelType.englishLowercase),
       ('c', HandwritingModelType.englishLowercase),
       ('d', HandwritingModelType.englishLowercase),
@@ -45,12 +46,15 @@ void main() {
       ('w', HandwritingModelType.englishLowercase),
       ('y', HandwritingModelType.englishLowercase),
       ('z', HandwritingModelType.englishLowercase),
+      ('ක', HandwritingModelType.sinhala),
     ];
 
     for (final (character, modelType) in cases) {
       final definition = CharacterStrokeRepository.find(
         character: character,
-        language: HandwritingLanguage.english,
+        language: modelType == HandwritingModelType.sinhala
+            ? HandwritingLanguage.sinhala
+            : HandwritingLanguage.english,
       );
       expect(definition, isNotNull, reason: 'Missing $character stroke data.');
       final handwriting = await preprocessor.preprocessStrokes(
@@ -64,6 +68,12 @@ void main() {
         expectedCharacter: character,
       );
       expect(prediction.topPredictions, hasLength(5));
+      expect(
+          prediction.rawScores,
+          hasLength(
+            modelType == HandwritingModelType.sinhala ? 36 : 26,
+          ));
+      expect(prediction.rawScores.every((score) => score.isFinite), isTrue);
       final topFive = prediction.topPredictions
           .map(
             (score) =>
