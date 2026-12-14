@@ -89,7 +89,7 @@ void main() {
     final before = tester.getRect(canvas);
     await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
     await tester.pump();
-    expect(find.text('Write the letter first.'), findsWidgets);
+    expect(find.text('මුලින්ම අකුර ලියමු.'), findsWidgets);
     expect(tester.getRect(canvas), before);
     expect(find.byType(RuledHandwritingBackground), findsOneWidget);
   });

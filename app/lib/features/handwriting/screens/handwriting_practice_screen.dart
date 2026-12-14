@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -6,7 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../models/character_stroke_definition.dart';
-import '../models/handwriting_prediction.dart';
+import '../services/handwriting_feedback.dart';
 import '../services/handwriting_classifier.dart';
 import '../services/handwriting_debug_config.dart';
 import '../services/handwriting_feedback_speech_service.dart';
@@ -47,11 +48,12 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   late final HandwritingClassifierClient _classifier;
   late final HandwritingFormationValidatorClient _formationValidator;
   late final bool _ownsClassifier;
-  HandwritingPrediction? _prediction;
-  FormationValidationResult? _formationResult;
-  String? _guidelineFeedback;
-  bool _attemptCorrect = false;
+  late final HandwritingFeedbackSpeechClient _speech;
   String? _errorMessage;
+  HandwritingLanguage get _language =>
+      widget.modelType == HandwritingModelType.sinhala
+          ? HandwritingLanguage.sinhala
+          : HandwritingLanguage.english;
   bool _isSubmitting = false;
 
   HandwritingGuidelineLayout get _guidelineLayout => switch (widget.modelType) {
@@ -65,6 +67,8 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   @override
   void initState() {
     super.initState();
+    _speech =
+        widget.feedbackSpeechService ?? HandwritingFeedbackSpeechService();
     _ownsClassifier = widget.classifier == null;
     _classifier = widget.classifier ?? HandwritingClassifier();
     _formationValidator =
@@ -74,14 +78,17 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   @override
   void dispose() {
     if (_ownsClassifier) _classifier.dispose();
+    if (widget.feedbackSpeechService == null) {
+      unawaited(_speech.dispose());
+    } else {
+      unawaited(_speech.stop());
+    }
     super.dispose();
   }
 
   void _startStroke(DragStartDetails details) {
     if (_isSubmitting) return;
     setState(() {
-      _prediction = null;
-      _formationResult = null;
       _errorMessage = null;
       _penStrokes.add([details.localPosition]);
     });
@@ -96,8 +103,6 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
     if (_isSubmitting) return;
     setState(() {
       _penStrokes.clear();
-      _prediction = null;
-      _formationResult = null;
       _errorMessage = null;
     });
   }
@@ -105,18 +110,23 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   Future<void> _submit() async {
     if (_isSubmitting) return;
     if (_penStrokes.isEmpty) {
-      const message = 'Write the letter first.';
+      final message = HandwritingFeedback.blank.text(_language);
+      unawaited(_speech.speak(HandwritingFeedback.blank, _language));
       setState(() => _errorMessage = message);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text(message)));
+        ..showSnackBar(SnackBar(
+            content: Text(message,
+                style: TextStyle(
+                    fontFamily: _language == HandwritingLanguage.sinhala
+                        ? 'NotoSansSinhala'
+                        : null))));
       return;
     }
 
+    unawaited(_speech.stop());
     setState(() {
       _isSubmitting = true;
-      _prediction = null;
-      _formationResult = null;
       _errorMessage = null;
     });
 
@@ -197,8 +207,10 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
         strokes: _penStrokes,
       );
       final finalCorrect = existingCorrect && guideline.isValid;
-      final guidelineFeedback =
-          existingCorrect ? guideline.feedback(_guidelineLayout) : null;
+      final issue = guideline.issue;
+      final guidelineFeedback = existingCorrect && issue != null
+          ? HandwritingFeedback.fromIssue(issue)
+          : null;
       assert(() {
         if (HandwritingDebugConfig.enabled) {
           final unicode = widget.character.runes
@@ -327,51 +339,46 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
         );
       }
       if (!mounted) return;
-      if (widget.modelType == HandwritingModelType.sinhala) {
-        setState(() {
-          _prediction = prediction;
-          _formationResult = formation;
-          _guidelineFeedback = guidelineFeedback;
-          _attemptCorrect = finalCorrect;
-        });
-      } else {
-        // Keep the full recognition result in state for debugging/research,
-        // but never render its technical fields in the English child UI.
-        setState(() {
-          _prediction = prediction;
-          _formationResult = formation;
-        });
-        final action =
-            await Navigator.of(context).push<EnglishHandwritingResultAction>(
-          MaterialPageRoute<EnglishHandwritingResultAction>(
-            builder: (_) => EnglishHandwritingResultScreen(
-              isCorrect: finalCorrect,
-              guidelineFeedback: guidelineFeedback,
-              feedbackSpeechService: widget.feedbackSpeechService,
-            ),
+      final action =
+          await Navigator.of(context).push<EnglishHandwritingResultAction>(
+        MaterialPageRoute<EnglishHandwritingResultAction>(
+          builder: (_) => EnglishHandwritingResultScreen(
+            isCorrect: finalCorrect,
+            language: _language,
+            guidelineFeedback: guidelineFeedback,
+            feedbackSpeechService: _speech,
           ),
-        );
-        if (!mounted) return;
-        if (action == EnglishHandwritingResultAction.nextLetter ||
-            action == EnglishHandwritingResultAction.backToLetters) {
-          Navigator.of(context).pop(action);
-          return;
-        }
-        _resetAfterEnglishResult();
+        ),
+      );
+      if (!mounted) return;
+      if (action == EnglishHandwritingResultAction.nextLetter ||
+          action == EnglishHandwritingResultAction.backToLetters) {
+        Navigator.of(context).pop(action);
+        return;
       }
+      _resetAfterResult();
     } on HandwritingPreprocessingException catch (error, stackTrace) {
       debugPrint('[Handwriting] Canvas preprocessing failed: $error');
       debugPrintStack(stackTrace: stackTrace);
-      if (mounted) setState(() => _errorMessage = error.userMessage);
+      if (mounted) {
+        setState(() => _errorMessage = _language == HandwritingLanguage.sinhala
+            ? HandwritingFeedback.retry.sinhala
+            : error.userMessage);
+      }
     } on HandwritingClassifierException catch (error) {
-      if (mounted) setState(() => _errorMessage = error.message);
+      if (mounted) {
+        setState(() => _errorMessage = _language == HandwritingLanguage.sinhala
+            ? HandwritingFeedback.retry.sinhala
+            : error.message);
+      }
     } catch (error, stackTrace) {
       debugPrint('[Handwriting] Submit failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         setState(
-          () => _errorMessage =
-              'We couldn’t check that writing. Please try again.',
+          () => _errorMessage = _language == HandwritingLanguage.sinhala
+              ? HandwritingFeedback.retry.sinhala
+              : 'We couldn’t check that writing. Please try again.',
         );
       }
     } finally {
@@ -406,11 +413,9 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
     }
   }
 
-  void _resetAfterEnglishResult() {
+  void _resetAfterResult() {
     setState(() {
       _penStrokes.clear();
-      _prediction = null;
-      _formationResult = null;
       _errorMessage = null;
     });
   }
@@ -418,7 +423,6 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final prediction = _prediction;
     final errorMessage = _errorMessage;
 
     return Scaffold(
@@ -495,22 +499,13 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                 child: Center(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
-                    child: widget.modelType == HandwritingModelType.sinhala &&
-                            prediction != null
-                        ? _PredictionResultCard(
-                            key: const ValueKey('prediction-result'),
-                            target: widget.character,
-                            prediction: prediction,
-                            formation: _formationResult!,
-                            isCorrect: _attemptCorrect,
-                            guidelineFeedback: _guidelineFeedback,
+                    child: errorMessage != null
+                        ? _PracticeMessage(
+                            key: const ValueKey('prediction-error'),
+                            message: errorMessage,
+                            language: _language,
                           )
-                        : errorMessage != null
-                            ? _PracticeMessage(
-                                key: const ValueKey('prediction-error'),
-                                message: errorMessage,
-                              )
-                            : const SizedBox.shrink(),
+                        : const SizedBox.shrink(),
                   ),
                 ),
               ),
@@ -550,64 +545,12 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   }
 }
 
-class _PredictionResultCard extends StatelessWidget {
-  const _PredictionResultCard({
-    super.key,
-    required this.target,
-    required this.prediction,
-    required this.formation,
-    required this.isCorrect,
-    this.guidelineFeedback,
-  });
-
-  final String target;
-  final HandwritingPrediction prediction;
-  final FormationValidationResult formation;
-  final bool isCorrect;
-  final String? guidelineFeedback;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final recognitionCorrect = prediction.character == target &&
-        prediction.confidence >= HandwritingClassifier.confidenceThreshold;
-    final statusMessage = guidelineFeedback ??
-        (recognitionCorrect && !formation.formationCorrect
-            ? formation.feedback ??
-                'Good try! Check the direction of the letter.'
-            : isCorrect
-                ? '✓ Correct!'
-                : 'Needs Practice — Try Again');
-    final statusColor =
-        isCorrect ? Colors.green.shade700 : Colors.orange.shade800;
-
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: statusColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: statusColor.withValues(alpha: 0.35)),
-        ),
-        child: Text(
-          statusMessage,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: statusColor,
-            fontWeight: FontWeight.bold,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ),
-    );
-  }
-}
-
 class _PracticeMessage extends StatelessWidget {
-  const _PracticeMessage({super.key, required this.message});
+  const _PracticeMessage(
+      {super.key, required this.message, required this.language});
 
   final String message;
+  final HandwritingLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -623,7 +566,11 @@ class _PracticeMessage extends StatelessWidget {
         child: Text(
           message,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontFamily: language == HandwritingLanguage.sinhala
+                    ? 'NotoSansSinhala'
+                    : null,
+              ),
         ),
       ),
     );

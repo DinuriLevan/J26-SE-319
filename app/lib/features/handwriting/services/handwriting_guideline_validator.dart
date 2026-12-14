@@ -10,21 +10,6 @@ class GuidelineResult {
   final GuidelineIssue? issue;
   final String diagnostics;
   bool get isValid => issue == null;
-
-  String? feedback(HandwritingGuidelineLayout layout) => switch (issue) {
-        null => null,
-        _ when layout == HandwritingGuidelineLayout.sinhala =>
-          'ආයෙත් උත්සාහ කරමු. රේඛා අනුව අකුර ලියමු.',
-        GuidelineIssue.higher => 'Try writing a little higher.',
-        GuidelineIssue.lower => 'Try writing a little lower.',
-        GuidelineIssue.bigger => 'Try making your letter a little bigger.',
-        GuidelineIssue.smaller => 'Try making your letter a little smaller.',
-        GuidelineIssue.upper => 'Let the tall part reach above the line.',
-        GuidelineIssue.tail => 'Let the tail go below the line.',
-        GuidelineIssue.dot =>
-          'Leave a little space above the letter for the dot.',
-        GuidelineIssue.lines => 'Try following the writing lines.',
-      };
 }
 
 // Coordinates use 0 and 1 for the main-body boundaries. For lowercase,

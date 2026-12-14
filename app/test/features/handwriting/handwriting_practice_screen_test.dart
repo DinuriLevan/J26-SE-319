@@ -1,3 +1,4 @@
+import 'package:akurin/features/handwriting/services/handwriting_feedback.dart';
 import 'package:akurin/core/theme/app_theme.dart';
 import 'package:akurin/features/handwriting/data/sinhala_strokes.dart';
 import 'package:akurin/features/handwriting/models/character_stroke_definition.dart';
@@ -60,15 +61,17 @@ class _FakeFeedbackSpeechService implements HandwritingFeedbackSpeechClient {
   int stopCalls = 0;
   int disposeCalls = 0;
 
-  @override
-  Future<void> speakSuccess() async {
-    successCalls++;
-    if (failWhenSpeaking) throw StateError('TTS unavailable');
-  }
+  final utterances = <(HandwritingFeedback, HandwritingLanguage)>[];
 
   @override
-  Future<void> speakRetry() async {
-    retryCalls++;
+  Future<void> speak(
+      HandwritingFeedback feedback, HandwritingLanguage language) async {
+    utterances.add((feedback, language));
+    if (feedback == HandwritingFeedback.success) {
+      successCalls++;
+    } else if (feedback != HandwritingFeedback.blank) {
+      retryCalls++;
+    }
     if (failWhenSpeaking) throw StateError('TTS unavailable');
   }
 
@@ -80,6 +83,75 @@ class _FakeFeedbackSpeechService implements HandwritingFeedbackSpeechClient {
 }
 
 void main() {
+  for (final (target, type, language) in [
+    ('a', HandwritingModelType.englishLowercase, HandwritingLanguage.english),
+    ('ක', HandwritingModelType.sinhala, HandwritingLanguage.sinhala),
+  ]) {
+    testWidgets(
+        '$target submits success, placement correction and wrong letter',
+        (tester) async {
+      for (final (predicted, top, bottom, expected) in [
+        (
+          target,
+          type == HandwritingModelType.sinhala ? .35 : .40,
+          type == HandwritingModelType.sinhala ? .65 : .60,
+          HandwritingFeedback.success
+        ),
+        (target, .22, .43, HandwritingFeedback.lower),
+        ('?', .4, .6, HandwritingFeedback.retry),
+      ]) {
+        final speech = _FakeFeedbackSpeechService();
+        final classifier = _FakeClassifier(HandwritingPrediction(
+          character: predicted,
+          confidence: .96,
+          predictedIndex: 0,
+          rawScores: const [.96],
+        ));
+        await tester.pumpWidget(MaterialApp(
+            key: UniqueKey(),
+            home: HandwritingPracticeScreen(
+              character: target,
+              modelType: type,
+              classifier: classifier,
+              feedbackSpeechService: speech,
+              formationValidator:
+                  const _FakeFormationValidator(FormationValidationResult(
+                orientationEvaluated: true,
+                orientationCorrect: true,
+                strokeCountCorrect: null,
+                strokeOrderCorrect: null,
+                similarityScore: 1,
+                feedback: null,
+                actualStrokeCount: 1,
+                expectedStrokeCount: 1,
+                normalizedBounds: Rect.fromLTWH(0, 0, 1, 1),
+              )),
+            )));
+        final rect = tester
+            .getRect(find.byKey(const ValueKey('handwriting-practice-canvas')));
+        final start = rect.topLeft + Offset(rect.width * .4, rect.height * top);
+        final end =
+            rect.topLeft + Offset(rect.width * .6, rect.height * bottom);
+        final pen = await tester.startGesture(start);
+        for (var i = 1; i <= 60; i++) {
+          await pen.moveTo(Offset.lerp(start, end, i / 60)!);
+        }
+        await pen.up();
+        await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
+        await tester.runAsync(() async {
+          for (var i = 0;
+              i < 100 && classifier.receivedModelType == null;
+              i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+        await tester.pumpAndSettle();
+        expect(find.text(expected.text(language)), findsOneWidget);
+        expect(speech.utterances, [(expected, language)]);
+      }
+    });
+  }
+
   testWidgets('empty canvas asks the child to write first', (tester) async {
     final speech = _FakeFeedbackSpeechService();
     final classifier = _FakeClassifier(
@@ -105,7 +177,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
     await tester.pump();
 
-    expect(find.text('Write the letter first.'), findsWidgets);
+    expect(find.text('Let’s write the letter first.'), findsWidgets);
     expect(classifier.receivedModelType, isNull);
     expect(speech.successCalls, 0);
     expect(speech.retryCalls, 0);
@@ -145,7 +217,9 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
-    expect(find.text('Try writing a little lower.'), findsOneWidget);
+    expect(find.text('Write a little lower.'), findsOneWidget);
+    expect(speech.utterances.last,
+        (HandwritingFeedback.lower, HandwritingLanguage.english));
     expect(speech.retryCalls, 1);
     await tester.tap(find.byKey(const ValueKey('try-again')));
     await tester.pumpAndSettle();
@@ -258,7 +332,7 @@ void main() {
       expect(find.text('Let’s try again!'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
       await tester.pump();
-      expect(find.text('Write the letter first.'), findsWidgets);
+      expect(find.text('Let’s write the letter first.'), findsWidgets);
     },
   );
 
@@ -302,8 +376,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Sinhala result keeps its existing visual flow and stays silent',
-      (
+  testWidgets(
+      'Sinhala success uses the shared result page and Sinhala voice request', (
     tester,
   ) async {
     final speech = _FakeFeedbackSpeechService();
@@ -354,12 +428,13 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(find.text('✓ Correct!'), findsOneWidget);
+    expect(find.text('හරිම හොඳයි!'), findsOneWidget);
     expect(classifier.receivedModelType, HandwritingModelType.sinhala);
     expect(find.textContaining('Prediction:'), findsNothing);
     expect(find.textContaining('Confidence:'), findsNothing);
     expect(find.text('Great job!'), findsNothing);
-    expect(speech.successCalls, 0);
+    expect(speech.utterances,
+        [(HandwritingFeedback.success, HandwritingLanguage.sinhala)]);
     expect(speech.retryCalls, 0);
   });
 }

@@ -1,14 +1,37 @@
 import 'package:akurin/features/handwriting/screens/handwriting_practice_screen.dart';
 import 'package:akurin/features/handwriting/models/handwriting_prediction.dart';
 import 'package:akurin/features/handwriting/services/handwriting_classifier.dart';
+import 'package:akurin/features/handwriting/services/handwriting_feedback_speech_service.dart';
 import 'package:akurin/features/handwriting/services/handwriting_image_preprocessor.dart';
 import 'package:akurin/features/handwriting/widgets/handwriting_guideline_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:integration_test/integration_test.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('reports the Android engine and Sinhala voice availability',
+      (tester) async {
+    final tts = FlutterTts();
+    final adapter = FlutterHandwritingTextToSpeechEngine(flutterTts: tts);
+    final engines = await tts.getEngines;
+    final available = await tts.isLanguageAvailable('si-LK');
+    final initialized = await tts.setLanguage('si-LK');
+    final voices = await tts.getVoices;
+    final sinhalaVoices = (voices as List)
+        .whereType<Map>()
+        .where((voice) => voice['locale'].toString().startsWith('si'));
+    final usable = await adapter.isLanguageAvailable('si-LK');
+    debugPrint('HANDWRITING TTS engines=$engines si-LK available=$available '
+        'initialized=$initialized voices=${sinhalaVoices.toList()} usable=$usable');
+    if (usable) {
+      await tts.awaitSpeakCompletion(true);
+      final result = await tts.speak('හරිම හොඳයි!');
+      debugPrint('HANDWRITING TTS Sinhala completion result=$result');
+    }
+    await tts.stop();
+  });
   testWidgets('Submit distinguishes an aligned A from the same raised A',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
@@ -47,7 +70,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       if (shift != 0) {
-        expect(find.text('Try writing a little lower.'), findsOneWidget);
+        expect(find.text('Write a little lower.'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('try-again')));
         await tester.pumpAndSettle();
       } else {

@@ -82,6 +82,7 @@ flutter:
     - assets/speech/pictures/
     - assets/models/math_memory/
     - assets/models/handwriting/
+    - assets/handwriting/feedback/si/
     - assets/spelling/
     - assets/spelling/model/
     - assets/spelling/model_si/

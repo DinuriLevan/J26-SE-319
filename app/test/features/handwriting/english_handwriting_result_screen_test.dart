@@ -1,3 +1,5 @@
+import 'package:akurin/features/handwriting/models/character_stroke_definition.dart';
+import 'package:akurin/features/handwriting/services/handwriting_feedback.dart';
 import 'package:akurin/core/theme/app_theme.dart';
 import 'package:akurin/features/handwriting/screens/english_handwriting_result_screen.dart';
 import 'package:akurin/features/handwriting/services/handwriting_feedback_speech_service.dart';
@@ -9,11 +11,18 @@ class _FakeFeedbackSpeechService implements HandwritingFeedbackSpeechClient {
   int retryCalls = 0;
   int stopCalls = 0;
 
-  @override
-  Future<void> speakSuccess() async => successCalls++;
+  final utterances = <(HandwritingFeedback, HandwritingLanguage)>[];
 
   @override
-  Future<void> speakRetry() async => retryCalls++;
+  Future<void> speak(
+      HandwritingFeedback feedback, HandwritingLanguage language) async {
+    utterances.add((feedback, language));
+    if (feedback == HandwritingFeedback.success) {
+      successCalls++;
+    } else {
+      retryCalls++;
+    }
+  }
 
   @override
   Future<void> stop() async => stopCalls++;
@@ -23,6 +32,34 @@ class _FakeFeedbackSpeechService implements HandwritingFeedbackSpeechClient {
 }
 
 void main() {
+  for (final (correct, correction, expected, spoken) in [
+    (true, null, 'හරිම හොඳයි!', HandwritingFeedback.success),
+    (false, null, 'අපි ආයෙත් උත්සාහ කරමු!', HandwritingFeedback.retry),
+    (
+      false,
+      HandwritingFeedback.bigger,
+      'අකුර ටිකක් ලොකුවට ලියමු.',
+      HandwritingFeedback.bigger
+    ),
+  ]) {
+    testWidgets(
+        'Sinhala displays and requests one utterance for ${spoken.name}',
+        (tester) async {
+      final speech = _FakeFeedbackSpeechService();
+      await tester.pumpWidget(MaterialApp(
+          home: EnglishHandwritingResultScreen(
+        isCorrect: correct,
+        language: HandwritingLanguage.sinhala,
+        guidelineFeedback: correction,
+        feedbackSpeechService: speech,
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text(expected), findsOneWidget);
+      expect(find.text('Great job!'), findsNothing);
+      expect(speech.utterances, [(spoken, HandwritingLanguage.sinhala)]);
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('success page is simple, speaks once, and returns Next Letter', (
     tester,
   ) async {

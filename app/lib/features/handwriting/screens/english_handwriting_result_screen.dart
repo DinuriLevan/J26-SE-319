@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../models/character_stroke_definition.dart';
+import '../services/handwriting_feedback.dart';
 import '../services/handwriting_feedback_speech_service.dart';
 
 enum EnglishHandwritingResultAction { tryAgain, nextLetter, backToLetters }
@@ -11,12 +13,14 @@ class EnglishHandwritingResultScreen extends StatefulWidget {
   const EnglishHandwritingResultScreen({
     super.key,
     required this.isCorrect,
+    this.language = HandwritingLanguage.english,
     this.guidelineFeedback,
     this.feedbackSpeechService,
   });
 
   final bool isCorrect;
-  final String? guidelineFeedback;
+  final HandwritingLanguage language;
+  final HandwritingFeedback? guidelineFeedback;
   final HandwritingFeedbackSpeechClient? feedbackSpeechService;
 
   @override
@@ -59,11 +63,12 @@ class _EnglishHandwritingResultScreenState
 
   Future<void> _speakFeedbackSafely() async {
     try {
-      if (widget.isCorrect) {
-        await _speechService.speakSuccess();
-      } else {
-        await _speechService.speakRetry();
-      }
+      await _speechService.speak(
+        widget.isCorrect
+            ? HandwritingFeedback.success
+            : widget.guidelineFeedback ?? HandwritingFeedback.retry,
+        widget.language,
+      );
     } catch (error) {
       if (kDebugMode) {
         debugPrint('[Handwriting speech] Result feedback failed: $error');
@@ -114,9 +119,12 @@ class _EnglishHandwritingResultScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final message = widget.isCorrect
-        ? HandwritingFeedbackSpeechService.successMessage
-        : HandwritingFeedbackSpeechService.retryMessage;
+    final sinhala = widget.language == HandwritingLanguage.sinhala;
+    final fontFamily = sinhala ? 'NotoSansSinhala' : null;
+    final message = (widget.isCorrect
+            ? HandwritingFeedback.success
+            : HandwritingFeedback.retry)
+        .text(widget.language);
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -145,6 +153,7 @@ class _EnglishHandwritingResultScreenState
                   message,
                   key: const ValueKey('english-result-message'),
                   style: theme.textTheme.displaySmall?.copyWith(
+                    fontFamily: fontFamily,
                     color: widget.isCorrect
                         ? Colors.green.shade700
                         : colors.primary,
@@ -156,8 +165,9 @@ class _EnglishHandwritingResultScreenState
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      widget.guidelineFeedback!,
-                      style: theme.textTheme.titleMedium,
+                      widget.guidelineFeedback!.text(widget.language),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontFamily: fontFamily),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -171,7 +181,8 @@ class _EnglishHandwritingResultScreenState
                               EnglishHandwritingResultAction.nextLetter,
                             ),
                     icon: const Icon(Icons.arrow_forward_rounded),
-                    label: const Text('Next Letter'),
+                    label: Text(sinhala ? 'ඊළඟ අකුර' : 'Next Letter',
+                        style: TextStyle(fontFamily: fontFamily)),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 64),
                       textStyle: theme.textTheme.titleLarge,
@@ -186,7 +197,9 @@ class _EnglishHandwritingResultScreenState
                               EnglishHandwritingResultAction.backToLetters,
                             ),
                     icon: const Icon(Icons.grid_view_rounded),
-                    label: const Text('Back to Letters'),
+                    label: Text(
+                        sinhala ? 'අකුරු ලැයිස්තුවට' : 'Back to Letters',
+                        style: TextStyle(fontFamily: fontFamily)),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 60),
                       textStyle: theme.textTheme.titleMedium,
@@ -201,7 +214,8 @@ class _EnglishHandwritingResultScreenState
                               EnglishHandwritingResultAction.tryAgain,
                             ),
                     icon: const Icon(Icons.replay_rounded),
-                    label: const Text('Try Again'),
+                    label: Text(sinhala ? 'ආයෙත් උත්සාහ කරමු' : 'Try Again',
+                        style: TextStyle(fontFamily: fontFamily)),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 64),
                       textStyle: theme.textTheme.titleLarge,

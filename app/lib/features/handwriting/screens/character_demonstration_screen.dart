@@ -140,7 +140,7 @@ class _CharacterDemonstrationScreenState
         ),
       ),
     );
-    if (!mounted || widget.language != HandwritingLanguage.english) return;
+    if (!mounted) return;
     if (action == EnglishHandwritingResultAction.nextLetter ||
         action == EnglishHandwritingResultAction.backToLetters) {
       Navigator.of(context).pop(action);
