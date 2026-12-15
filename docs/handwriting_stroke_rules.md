@@ -1,120 +1,149 @@
-# PP2 handwriting stroke count and order
+# PP2 handwriting stroke count and order rules
 
-The practice pad records one ordered list of local canvas points for each primary pointer contact. The pointer ID tracks the active contact and the list index preserves its order. A cancelled contact is discarded. A second simultaneous pointer cannot add to the active stroke. A stationary tap is kept for i/j dots. Clear, retry and character changes discard the attempt.
+This document records application-defined teaching requirements supplied for AkuRin. It does not claim official status or independent educational standards.
 
-The rule registry uses the exact paths in CharacterStrokeRepository, which also supplies the demonstration. Component numbers in this document follow the demonstration step numbers. The count check distinguishes accepted pen contacts from logical components. Consecutive fragments can be joined for matching when their endpoints are within 0.065 units in the normalized letter box. At most three fragments can represent one component. The validator never merges a point-like dot into a long stroke. Explicit joined alternatives compare the combined footprint as one physical stroke.
+The practice pad preserves pointer contacts and their order. A cancelled contact is discarded. A stationary tap is retained for lowercase i and j dots. Consecutive fragments may represent one logical component only when their endpoints connect within the existing component matcher tolerance. A substantial extra mark is not merged away.
 
-Point sets share the letter's bounding box and are resampled by path length. Width and height are normalized separately for component matching, with a minimum axis scale of 22% of the longest side to stabilize very narrow letters. The matcher compares nearest-point distances in both directions. A maximum distance of 0.12 letter spans and an assignment margin of 0.035 are initial engineering values. The matcher uses the points to identify components and reads their order from the original contacts. It accepts reversed traversal of the same stroke. Close assignments or ambiguous geometry are recorded as uncertain. This component matcher does not grade shape, start or end position, direction, speed, pressure, or timing.
+## Implementation status
 
-A substantial extra stroke can fail the count when all required components are still independently identifiable. A clearly missing i/j dot can fail the count. A raw count mismatch by itself does not fail an attempt. A single logical component has no order requirement. In the table, **Count + order** allows both confirmed failures to affect results, **Count** allows only count failures, and **Advisory** records the demo sequence without adding a rejection. These statuses apply to the new PP2 check. Any pre-existing checks still apply.
+| Category | Count assessment | Order assessment |
+|---|---:|---:|
+| English uppercase | 26/26 | 26/26 |
+| English lowercase | 26/26 | 26/26 |
+| Sinhala vowels | 12/12 | 12/12 |
+| Sinhala consonants | 24/24 | 24/24 |
 
-Final success requires the existing recognition, formation and guideline verdict plus no confirmed PP2 stroke failure. Feedback priority is blank, existing recognition/formation failure, guidelines, then stroke count or order. English and Sinhala corrections use the existing result screen and speech service. Four additional offline Sinhala recordings are bundled.
+All 88 supported characters have active count assessment. Single-logical-stroke characters have an explicit trivially-satisfied order policy. Multi-logical-stroke characters use component identification followed by chronological sequence matching.
 
-## Teaching references and confidence
+## English uppercase
 
-The app demonstrations are the source for every listed sequence. The English gate is enabled for distinct components in A, E, F, H, f, i, j and t, and count alone for C, O, S, V, l, o, s and v. The selected conventions are app teaching conventions. For example, the lowercase stem-then-dot and stem-then-crossbar patterns are corroborated by [Reading Universe's letter formation guide](https://readinguniverse.org/skill-explainer/handwriting-spelling-typing/handwriting/how-to-teach-letter-formation). Joined A and V and the existing D variants are geometric alternatives, not claims that only those forms are valid. D and T remain advisory.
+| Character | Preferred | Alternative physical counts | Sequence |
+|---|---:|---|---|
+| A | 3 | 2 | left diagonal -> right diagonal -> crossbar |
+| B | 3 | 2 | vertical stem -> upper bowl -> lower bowl |
+| C | 1 | — | continuous open curve |
+| D | 2 | 1 | vertical stem -> right curve |
+| E | 4 | — | vertical stem -> top -> middle -> bottom |
+| F | 3 | — | vertical stem -> top -> middle |
+| G | 2 | 1 | open curve -> inner bar |
+| H | 3 | — | left stem -> right stem -> crossbar |
+| I | 3 | 1 plain I | vertical stem -> top -> bottom |
+| J | 2 | 1 without top bar | top bar -> hooked stem |
+| K | 3 | 2 | vertical stem -> upper diagonal -> lower diagonal |
+| L | 2 | 1 | vertical stem -> bottom bar |
+| M | 4 | 1-3 | left stem -> inner left diagonal -> inner right diagonal -> right stem |
+| N | 3 | 1-2 | left stem -> diagonal -> right stem |
+| O | 1 | — | closed oval |
+| P | 2 | 1 | vertical stem -> upper bowl |
+| Q | 2 | — | closed oval -> tail |
+| R | 3 | 1-2 | vertical stem -> upper bowl -> diagonal leg |
+| S | 1 | — | continuous S curve |
+| T | 2 | — | top bar -> vertical stem |
+| U | 1 | — | continuous U curve |
+| V | 1 | 2 | connected diagonal pair |
+| W | 1 | 2-4 | four connected diagonals |
+| X | 2 | — | first diagonal -> crossing diagonal |
+| Y | 3 | 2 | upper-left branch -> upper-right branch -> lower stem |
+| Z | 1 | 2-3 | top bar -> diagonal -> bottom bar continuously |
 
-Sinhala count is enabled for the existing continuous teaching paths අ, ක, ග and ෂ, which have dedicated repository regression checks. [Sri Lanka's Grade 1 e-Thaksalawa resources](https://e-thaksalawa.moe.gov.lk/content/sinhala/sg01_newref_1st_t/index.html) and the [NIE Grade 2 teacher guide](https://nie.lk/pdffiles/tg/Gr2_Tim%20Primary2017.pdf#page=52) provide instructional context. They were not sufficient to verify every physical pen lift and sequence against the current app. The ruled reference sheets establish placement only. Sinhala multi-stroke order and the other provisional rules remain advisory pending review with a Sinhala educator.
+## English lowercase
 
-## Per-character rules
+| Character | Preferred | Alternative physical counts | Sequence |
+|---|---:|---|---|
+| a | 1 | 2 | oval body -> right stem continuously |
+| b | 1 | 2 | tall stem -> lower bowl |
+| c | 1 | — | open curve |
+| d | 1 | 2 | oval body -> tall right stem |
+| e | 1 | — | inner horizontal movement -> open curve |
+| f | 2 | — | hooked stem -> crossbar |
+| g | 1 | 2 | oval body -> descending hook |
+| h | 1 | 2 | tall stem -> rounded hump |
+| i | 2 | — | short stem -> dot |
+| j | 2 | — | descending hooked stem -> dot |
+| k | 3 | 2 | tall stem -> upper diagonal -> lower diagonal |
+| l | 1 | — | tall stem |
+| m | 1 | 2-3 | stem -> first hump -> second hump |
+| n | 1 | 2 | stem -> hump |
+| o | 1 | — | closed oval |
+| p | 1 | 2 | descending stem -> upper bowl |
+| q | 1 | 2 | oval body -> descending stem |
+| r | 1 | 2 | stem -> small shoulder |
+| s | 1 | — | continuous S curve |
+| t | 2 | — | tall stem -> crossbar |
+| u | 1 | 2 | rounded body -> right stem |
+| v | 1 | 2 | connected diagonal pair |
+| w | 1 | 2-4 | four connected diagonals |
+| x | 2 | — | first diagonal -> crossing diagonal |
+| y | 2 | 1 compatible | short diagonal -> long descending diagonal |
+| z | 1 | 2-3 | top bar -> diagonal -> bottom bar continuously |
 
-Each row lists the canonical physical and logical count. The sequence is the 1-based demonstration index, in order. Parentheses indicate components drawn with one contact. Brief, matched fragments may increase the observed physical count without increasing the logical count. Rows without an explicit alternative use the canonical sequence with the same interruption tolerance.
+## Sinhala vowels
 
-| Category | Character | Unicode | Physical / logical | Taught sequence | Explicit alternatives (physical count) | PP2 enforcement |
-|---|---|---|---|---|---|---|
-| Uppercase | A | U+0041 | 3 / 3 | 1, 2, 3 | (1+2), 3 (2) | Count + order |
-| Uppercase | B | U+0042 | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Uppercase | C | U+0043 | 1 / 1 | 1 | — | Count |
-| Uppercase | D | U+0044 | 2 / 2 | 1, 2 | 2, 1 (2); (1+2) (1) | Advisory |
-| Uppercase | E | U+0045 | 4 / 4 | 1, 2, 3, 4 | — | Count + order |
-| Uppercase | F | U+0046 | 3 / 3 | 1, 2, 3 | — | Count + order |
-| Uppercase | G | U+0047 | 2 / 2 | 1, 2 | — | Advisory |
-| Uppercase | H | U+0048 | 3 / 3 | 1, 2, 3 | — | Count + order |
-| Uppercase | I | U+0049 | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Uppercase | J | U+004A | 2 / 2 | 1, 2 | — | Advisory |
-| Uppercase | K | U+004B | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Uppercase | L | U+004C | 1 / 1 | 1 | — | Advisory |
-| Uppercase | M | U+004D | 4 / 4 | 1, 2, 3, 4 | — | Advisory |
-| Uppercase | N | U+004E | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Uppercase | O | U+004F | 1 / 1 | 1 | — | Count |
-| Uppercase | P | U+0050 | 2 / 2 | 1, 2 | — | Advisory |
-| Uppercase | Q | U+0051 | 2 / 2 | 1, 2 | — | Advisory |
-| Uppercase | R | U+0052 | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Uppercase | S | U+0053 | 1 / 1 | 1 | — | Count |
-| Uppercase | T | U+0054 | 2 / 2 | 1, 2 | 2, 1 (2) | Advisory |
-| Uppercase | U | U+0055 | 1 / 1 | 1 | — | Advisory |
-| Uppercase | V | U+0056 | 2 / 2 | 1, 2 | (1+2) (1) | Count |
-| Uppercase | W | U+0057 | 1 / 1 | 1 | — | Advisory |
-| Uppercase | X | U+0058 | 2 / 2 | 1, 2 | — | Advisory |
-| Uppercase | Y | U+0059 | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Uppercase | Z | U+005A | 1 / 1 | 1 | — | Advisory |
-| Lowercase | a | U+0061 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | b | U+0062 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | c | U+0063 | 1 / 1 | 1 | — | Advisory |
-| Lowercase | d | U+0064 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | e | U+0065 | 1 / 1 | 1 | — | Advisory |
-| Lowercase | f | U+0066 | 2 / 2 | 1, 2 | — | Count + order |
-| Lowercase | g | U+0067 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | h | U+0068 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | i | U+0069 | 2 / 2 | 1, 2 | — | Count + order |
-| Lowercase | j | U+006A | 2 / 2 | 1, 2 | — | Count + order |
-| Lowercase | k | U+006B | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Lowercase | l | U+006C | 1 / 1 | 1 | — | Count |
-| Lowercase | m | U+006D | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | n | U+006E | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | o | U+006F | 1 / 1 | 1 | — | Count |
-| Lowercase | p | U+0070 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | q | U+0071 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | r | U+0072 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | s | U+0073 | 1 / 1 | 1 | — | Count |
-| Lowercase | t | U+0074 | 2 / 2 | 1, 2 | — | Count + order |
-| Lowercase | u | U+0075 | 1 / 1 | 1 | — | Advisory |
-| Lowercase | v | U+0076 | 1 / 1 | 1 | — | Count |
-| Lowercase | w | U+0077 | 1 / 1 | 1 | — | Advisory |
-| Lowercase | x | U+0078 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | y | U+0079 | 2 / 2 | 1, 2 | — | Advisory |
-| Lowercase | z | U+007A | 1 / 1 | 1 | — | Advisory |
-| Sinhala | අ | U+0D85 | 1 / 1 | 1 | — | Count |
-| Sinhala | ආ | U+0D86 | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ඇ | U+0D87 | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ඈ | U+0D88 | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ඉ | U+0D89 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ඊ | U+0D8A | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Sinhala | උ | U+0D8B | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ඌ | U+0D8C | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | එ | U+0D91 | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ඒ | U+0D92 | 3 / 3 | 1, 2, 3 | — | Advisory |
-| Sinhala | ඔ | U+0D94 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ඕ | U+0D95 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ක | U+0D9A | 1 / 1 | 1 | — | Count |
-| Sinhala | ග | U+0D9C | 1 / 1 | 1 | — | Count |
-| Sinhala | ච | U+0DA0 | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ජ | U+0DA2 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ට | U+0DA7 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ඩ | U+0DA9 | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ණ | U+0DAB | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ත | U+0DAD | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ථ | U+0DAE | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ද | U+0DAF | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ධ | U+0DB0 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | න | U+0DB1 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ප | U+0DB4 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | බ | U+0DB6 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ම | U+0DB8 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ය | U+0DBA | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ර | U+0DBB | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ල | U+0DBD | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | ව | U+0DC0 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ශ | U+0DC1 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ෂ | U+0DC2 | 1 / 1 | 1 | — | Count |
-| Sinhala | ස | U+0DC3 | 2 / 2 | 1, 2 | — | Advisory |
-| Sinhala | හ | U+0DC4 | 1 / 1 | 1 | — | Advisory |
-| Sinhala | ළ | U+0DC5 | 1 / 1 | 1 | — | Advisory |
+| Character | Preferred | Alternative physical counts | Sequence |
+|---|---:|---|---|
+| අ | 1 | — | continuous stroke |
+| ආ | 2 | — | stroke 1 -> stroke 2 |
+| ඇ | 2 | — | stroke 1 -> stroke 2 |
+| ඈ | 2 | — | stroke 1 -> stroke 2 |
+| ඉ | 1 | — | continuous stroke |
+| ඊ | 3 | — | stroke 1 -> stroke 2 -> stroke 3 |
+| උ | 1 | — | continuous stroke |
+| ඌ | 2 | — | stroke 1 -> stroke 2 |
+| එ | 2 | — | stroke 1 -> stroke 2 |
+| ඒ | 3 | — | stroke 1 -> stroke 2 -> stroke 3 |
+| ඔ | 1 | — | continuous stroke |
+| ඕ | 1 | 2 | continuous stroke or legitimate two-component template |
 
-## Evaluation procedure
+## Sinhala consonants
 
-The synthetic test suite checks all 88 demonstrations at two canvas sizes and sampling densities. It repeats the same paths with traversal reversed, permutes the active teaching orders, and checks detached dots, joined and interrupted components, significant extra marks and uncertain results. Submit tests isolate placement and stroke order with a fixed classifier result. Existing tests cover identity, formation, mirroring, image preparation and navigation.
+| Character | Preferred | Alternative physical counts | Sequence |
+|---|---:|---|---|
+| ක | 1 | — | continuous stroke |
+| ග | 1 | — | continuous stroke |
+| ච | 2 | — | stroke 1 -> stroke 2 |
+| ජ | 1 | — | continuous stroke |
+| ට | 1 | — | continuous stroke |
+| ඩ | 2 | — | stroke 1 -> stroke 2 |
+| ණ | 2 | — | stroke 1 -> stroke 2 |
+| ත | 1 | — | continuous stroke |
+| ථ | 1 | — | continuous stroke |
+| ද | 1 | — | continuous stroke |
+| ධ | 1 | — | continuous stroke |
+| න | 1 | — | continuous stroke |
+| ප | 1 | — | continuous stroke |
+| බ | 1 | — | continuous stroke |
+| ම | 1 | — | continuous stroke |
+| ය | 1 | — | continuous stroke |
+| ර | 1 | — | continuous stroke |
+| ල | 2 | — | stroke 1 -> stroke 2 |
+| ව | 1 | — | continuous stroke |
+| ශ | 1 | — | continuous stroke |
+| ෂ | 1 | 2 | continuous stroke or legitimate two-component template |
+| ස | 2 | — | stroke 1 -> stroke 2 |
+| හ | 1 | — | continuous stroke |
+| ළ | 1 | — | continuous stroke |
 
-For human evaluation, have children and educators produce and independently label aligned, misordered, incomplete, extra-stroke and natural-variation attempts. Include both written directions and normal pen lifts. Record count and order independently, excluding single-component order as not applicable and listing uncertain/advisory cases separately. Compare the prior and new results on the same attempts. Report per-character and per-language true acceptance, true rejection, false positives, false negatives and uncertainty with denominators. Collect data only through an approved research process. No labelled child dataset was available in this implementation, so there are no human error-rate estimates.
+## Matching and final success
 
-On Android, write A with the diagonals first, then repeat the same shape with the crossbar first. Submit both. Repeat with i/j dot order, one continuous and one interrupted Sinhala ක, and the remaining profiles listed above. Check that placement failure takes priority when shifted, and replay the demonstration from the existing previous screen if needed. Use the existing HANDWRITING_DEBUG flag to inspect the detected components and the first corrective reason.
+The matcher uses normalized stroke position, relative length, bounding extent and point-cloud similarity. It does not grade direction, pressure, speed or smoothness. Traversed direction is not an order failure.
+
+Physical strokes are pointer contacts. Logical strokes are meaningful components. Brief fingertip lifts may join to one logical component when the connected fragments match the reference. Unrelated extra marks remain extra strokes.
+
+For a submitted attempt:
+
+1. Existing recognition, formation, mirroring/orientation and guideline verdicts must pass.
+2. A confirmed incorrect count must fail.
+3. A confirmed incorrect order must fail.
+4. An ambiguous component match remains uncertain and does not fabricate a passing or failing stroke verdict.
+
+Stroke count or order never overrides a previously confirmed recognition, formation or guideline failure.
+
+## Demonstration verification
+
+The existing character stroke repository supplies component geometry and demonstration sequences. The 88-rule coverage test verifies registration and preferred counts; synthetic demonstration tests verify pass, reversed-traversal and reordered sequence behavior.
+
+No independent child handwriting dataset was used. Count-only/advisory permanent rules are not used for supported characters. Individual ambiguous matches remain uncertain pending evidence.
+
+Known demonstration conflict:
+
+- `L` (uppercase) is supplied by the updated rule table with preferred physical count 2 and alternative count 1, but the existing repository currently exposes one StrokeDefinition for L. The implementation preserves both counts and treats the repository one-contact form as an ambiguous/legitimate alternative until the demonstration is split or approved with separate vertical and bottom components.

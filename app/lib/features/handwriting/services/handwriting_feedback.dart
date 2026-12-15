@@ -27,7 +27,7 @@ enum HandwritingFeedback {
   missingStroke(
       'Let’s complete the letter.', 'අකුර සම්පූර්ණ කරමු.', 'missing_stroke'),
   extraStroke('Let’s write the letter without extra strokes.',
-      'අමතර ඉරි නැතුව අකුර ලියමු.', 'extra_stroke');
+      'අත ඔසවන්නේ නැතුව අකුර ලියමු.', 'extra_stroke');
 
   const HandwritingFeedback(this.english, this.sinhala, this.recording);
   final String english;
