@@ -5,6 +5,10 @@ import 'dart:ui' as ui;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import '../../profile/providers/profile_providers.dart';
+import '../parent/handwriting_progress.dart';
 
 import '../models/character_stroke_definition.dart';
 import '../services/handwriting_feedback.dart';
@@ -165,6 +169,13 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                         : null))));
       return;
     }
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {}
+    final learnerId = container?.read(activeChildIdProvider);
+    final attemptId = const Uuid().v4();
+    final submittedAt = DateTime.now().toUtc();
 
     unawaited(_speech.stop());
     setState(() {
@@ -255,6 +266,65 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
       );
       final finalCorrect =
           existingCorrect && guideline.isValid && strokeResult.isValid;
+      if (learnerId != null) {
+        String assessed(bool value) => value ? 'passed' : 'failed';
+        final statuses = <String, String>{
+          'Recognition': assessed(recognitionCorrect),
+          'Formation': formation.enforceShape
+              ? assessed(formation.shapeCorrect)
+              : 'notEvaluated',
+          'Orientation': formation.orientationEvaluated
+              ? assessed(formation.orientationCorrect)
+              : 'notEvaluated',
+          'Guidelines': existingCorrect &&
+                  !guideline.diagnostics.contains('verification=pending')
+              ? assessed(guideline.isValid)
+              : 'notEvaluated',
+          'Stroke count': existingCorrect && guideline.isValid
+              ? strokeResult.countStatus.name
+              : 'notEvaluated',
+          'Stroke order': existingCorrect && guideline.isValid
+              ? strokeResult.orderStatus.name
+              : 'notEvaluated',
+        };
+        final reason = finalCorrect
+            ? 'Correct'
+            : statuses.entries
+                    .where((e) => e.value == 'failed')
+                    .map((e) => e.key)
+                    .firstOrNull ??
+                'Other formation';
+        final labels = widget.modelType == HandwritingModelType.sinhala
+            ? learningLetters('sinhala')
+            : learningLetters(widget.modelType.name);
+        // rawScores are in model label order, so target confidence is omitted
+        // unless an explicitly mapped target score is available.
+        try {
+          await container!
+              .read(handwritingProgressStoreProvider)
+              .record(learnerId, {
+            'id': attemptId,
+            'timestamp': submittedAt.toIso8601String(),
+            'category': widget.modelType.name,
+            'target': widget.character,
+            'predicted': prediction.character,
+            'correct': finalCorrect,
+            'confidence': prediction.confidence,
+            'skills': statuses,
+            'reason': reason,
+            'guidelineReason': guideline.issue?.name,
+            'physical': strokeResult.physicalCount,
+            'logical': strokeResult.logicalCount,
+            'expected': strokeResult.rule?.expectedCounts.toList(),
+            'alternative':
+                strokeResult.physicalCount != strokeResult.logicalCount,
+            'ruleVersion': 'pp2-1',
+            'supported': labels.contains(widget.character),
+          });
+        } catch (error) {
+          debugPrint('[Handwriting progress] Could not save attempt: $error');
+        }
+      }
       final issue = guideline.issue;
       final correction = !existingCorrect
           ? null

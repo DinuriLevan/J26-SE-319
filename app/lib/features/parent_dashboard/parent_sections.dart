@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../speech/parent/speech_parent_section.dart';
+import '../handwriting/parent/handwriting_parent_section.dart';
 
 /// One component's part of the parent dashboard. [build] gets the active child's id.
 class ParentSection {
@@ -33,7 +34,7 @@ final parentSections = <ParentSection>[
   ParentSection(
     title: (l10n) => l10n.parentTabHandwriting,
     icon: Icons.edit,
-    build: (_, __) => const ParentSectionPlaceholder(icon: Icons.edit),
+    build: (_, childId) => HandwritingParentSection(childId: childId),
   ),
   ParentSection(
     title: (l10n) => l10n.parentTabSpeech,

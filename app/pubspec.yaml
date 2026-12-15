@@ -50,6 +50,7 @@ dependencies:
   # Spelling & Phonics: sound effects and recorded Sinhala audio, and the
   # Sinhala word pictures (SVG). flutter_tts (English voice) is listed above.
   audioplayers: ^6.8.1
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
