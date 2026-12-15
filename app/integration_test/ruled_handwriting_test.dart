@@ -14,30 +14,33 @@ import 'package:just_audio/just_audio.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('bundled Sinhala feedback plays on Android', (tester) async {
-    final player = AudioPlayer();
-    final service = HandwritingFeedbackSpeechService(
-      engine: _UnavailableVoice(),
-      createPlayer: () => player,
-    );
-    try {
-      for (final message in [
-        HandwritingFeedback.success,
-        HandwritingFeedback.retry,
-        HandwritingFeedback.bigger,
-      ]) {
-        final completed = player.processingStateStream
-            .firstWhere((state) => state == ProcessingState.completed)
-            .timeout(const Duration(seconds: 12));
-        await service.speak(message, HandwritingLanguage.sinhala);
-        await completed;
-        expect(player.position, greaterThan(Duration.zero));
-        await service.stop();
+  for (final language in HandwritingLanguage.values) {
+    testWidgets('bundled ${language.name} feedback plays on Android',
+        (tester) async {
+      final player = AudioPlayer();
+      final service = HandwritingFeedbackSpeechService(
+        engine: _UnavailableVoice(),
+        createPlayer: () => player,
+      );
+      try {
+        for (final message in [
+          HandwritingFeedback.success,
+          HandwritingFeedback.retry,
+          HandwritingFeedback.bigger,
+        ]) {
+          final completed = player.processingStateStream
+              .firstWhere((state) => state == ProcessingState.completed)
+              .timeout(const Duration(seconds: 12));
+          await service.speak(message, language);
+          await completed;
+          expect(player.position, greaterThan(Duration.zero));
+          await service.stop();
+        }
+      } finally {
+        await service.dispose();
       }
-    } finally {
-      await service.dispose();
-    }
-  });
+    });
+  }
   testWidgets('reports the Android engine and Sinhala voice availability',
       (tester) async {
     final tts = FlutterTts();
@@ -59,7 +62,7 @@ void main() {
     }
     await tts.stop();
   });
-  testWidgets('Submit distinguishes an aligned A from the same raised A',
+  testWidgets('Submit distinguishes placement and stroke order for A',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: HandwritingPracticeScreen(
@@ -68,15 +71,20 @@ void main() {
         classifier: _RecognizedA(),
       ),
     ));
-    for (final shift in [-.20, 0.0]) {
+    for (final (shift, crossbarFirst) in [
+      (-.20, false),
+      (0.0, true),
+      (0.0, false)
+    ]) {
       final rect = tester
           .getRect(find.byKey(const ValueKey('handwriting-practice-canvas')));
       Offset at(double x, double y) =>
           rect.topLeft + Offset(rect.width * x, rect.height * (y + shift));
-      for (final points in [
+      final strokes = [
         [at(.34, .75), at(.50, .25), at(.66, .75)],
         [at(.42, .53), at(.58, .53)],
-      ]) {
+      ];
+      for (final points in crossbarFirst ? strokes.reversed : strokes) {
         final pen = await tester.startGesture(points.first);
         for (var i = 1; i < points.length; i++) {
           for (var step = 1; step <= 12; step++) {
@@ -96,8 +104,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.pumpAndSettle();
-      if (shift != 0) {
-        expect(find.text('Write a little lower.'), findsOneWidget);
+      if (shift != 0 || crossbarFirst) {
+        expect(
+            find.text(crossbarFirst
+                ? HandwritingFeedback.strokeOrder.english
+                : 'Write a little lower.'),
+            findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('try-again')));
         await tester.pumpAndSettle();
       } else {

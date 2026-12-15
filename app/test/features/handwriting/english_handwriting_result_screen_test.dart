@@ -101,6 +101,9 @@ void main() {
 
     await tester.pump(const Duration(seconds: 1));
     expect(speech.successCalls, 1, reason: 'Rebuilds must not repeat speech.');
+    await tester.tap(find.byKey(const ValueKey('replay-handwriting-feedback')));
+    await tester.pumpAndSettle();
+    expect(speech.successCalls, 2);
 
     final stopsBeforeLeaving = speech.stopCalls;
     await tester.tap(find.byKey(const ValueKey('next-letter')));

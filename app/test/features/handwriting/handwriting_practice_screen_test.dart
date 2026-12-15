@@ -83,6 +83,31 @@ class _FakeFeedbackSpeechService implements HandwritingFeedbackSpeechClient {
 }
 
 void main() {
+  testWidgets('a cancelled stroke and a second pointer leave no ink',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: HandwritingPracticeScreen(
+      character: 'i',
+      modelType: HandwritingModelType.englishLowercase,
+    )));
+    final pad = find.byKey(const ValueKey('handwriting-practice-canvas'));
+    final center = tester.getCenter(pad);
+    final primary = await tester.startGesture(center);
+    await primary.moveBy(const Offset(0, 30));
+    final secondary = await tester.startGesture(center + const Offset(30, 0));
+    await secondary.moveBy(const Offset(0, 30));
+    await primary.cancel();
+    await secondary.up();
+    await tester.pump();
+    final clear = find.widgetWithText(OutlinedButton, 'Clear and Try Again');
+    expect(tester.widget<OutlinedButton>(clear).onPressed, isNull);
+    await tester.tapAt(center);
+    await tester.pump();
+    expect(tester.widget<OutlinedButton>(clear).onPressed, isNotNull);
+    await tester.tap(clear);
+    await tester.pump();
+    expect(tester.widget<OutlinedButton>(clear).onPressed, isNull);
+  });
   for (final (target, type, language) in [
     ('a', HandwritingModelType.englishLowercase, HandwritingLanguage.english),
     ('ක', HandwritingModelType.sinhala, HandwritingLanguage.sinhala),
@@ -221,6 +246,22 @@ void main() {
     expect(speech.utterances.last,
         (HandwritingFeedback.lower, HandwritingLanguage.english));
     expect(speech.retryCalls, 1);
+    await tester.tap(find.byKey(const ValueKey('try-again')));
+    await tester.pumpAndSettle();
+    classifier.receivedModelType = null;
+    speech.retryCalls = 0;
+    await _writeAlignedA(tester, crossbarFirst: true);
+    await tester.tap(find.byKey(const ValueKey('handwriting-submit')));
+    await tester.runAsync(() async {
+      for (var attempt = 0;
+          attempt < 100 && classifier.receivedModelType == null;
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(speech.utterances.last,
+        (HandwritingFeedback.strokeOrder, HandwritingLanguage.english));
     await tester.tap(find.byKey(const ValueKey('try-again')));
     await tester.pumpAndSettle();
     classifier.receivedModelType = null;
@@ -440,16 +481,17 @@ void main() {
 }
 
 Future<void> _writeAlignedA(WidgetTester tester,
-    {double verticalShift = 0}) async {
+    {double verticalShift = 0, bool crossbarFirst = false}) async {
   final canvas =
       tester.getRect(find.byKey(const ValueKey('handwriting-practice-canvas')));
   Offset at(double x, double y) =>
       canvas.topLeft +
       Offset(canvas.width * x, canvas.height * (y + verticalShift));
-  for (final points in [
+  final strokes = [
     [at(.35, .75), at(.5, .25), at(.65, .75)],
     [at(.43, .52), at(.57, .52)],
-  ]) {
+  ];
+  for (final points in crossbarFirst ? strokes.reversed : strokes) {
     final pen = await tester.startGesture(points.first);
     for (var i = 1; i < points.length; i++) {
       for (var step = 1; step <= 12; step++) {

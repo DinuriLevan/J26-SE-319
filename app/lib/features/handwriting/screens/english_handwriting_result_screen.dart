@@ -171,6 +171,14 @@ class _EnglishHandwritingResultScreenState
                       textAlign: TextAlign.center,
                     ),
                   ),
+                IconButton(
+                  key: const ValueKey('replay-handwriting-feedback'),
+                  tooltip: sinhala ? 'නැවත අහන්න' : 'Hear feedback again',
+                  onPressed: () {
+                    if (!_isLeaving) unawaited(_speakFeedbackSafely());
+                  },
+                  icon: const Icon(Icons.volume_up_rounded),
+                ),
                 const Spacer(),
                 if (widget.isCorrect) ...[
                   FilledButton.icon(

@@ -19,7 +19,15 @@ enum HandwritingFeedback {
       'අකුරේ පහළ කොටස රේඛාවෙන් පහළට ලියමු.', 'lower_extension'),
   blank('Let’s write the letter first.', 'මුලින්ම අකුර ලියමු.', 'blank_canvas'),
   dot('Leave space above the letter for the dot.', 'අකුරට ඉහළින් තිත තියමු.',
-      'dot');
+      'dot'),
+  strokeCount('Let’s use the correct number of strokes.',
+      'නිවැරදි ඉරි ගණන යොදා අකුර ලියමු.', 'stroke_count'),
+  strokeOrder('Let’s write the letter in the correct order.',
+      'නිවැරදි පිළිවෙළට අකුර ලියමු.', 'stroke_order'),
+  missingStroke(
+      'Let’s complete the letter.', 'අකුර සම්පූර්ණ කරමු.', 'missing_stroke'),
+  extraStroke('Let’s write the letter without extra strokes.',
+      'අමතර ඉරි නැතුව අකුර ලියමු.', 'extra_stroke');
 
   const HandwritingFeedback(this.english, this.sinhala, this.recording);
   final String english;
@@ -30,6 +38,9 @@ enum HandwritingFeedback {
       language == HandwritingLanguage.sinhala ? sinhala : english;
 
   String get sinhalaAsset => 'assets/handwriting/feedback/si/$recording.wav';
+
+  String audioAsset(HandwritingLanguage language) =>
+      'assets/handwriting/feedback/${language == HandwritingLanguage.sinhala ? 'si' : 'en'}/$recording.wav';
 
   static HandwritingFeedback fromIssue(GuidelineIssue issue) => switch (issue) {
         GuidelineIssue.lines => lines,

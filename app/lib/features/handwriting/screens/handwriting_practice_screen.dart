@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:path_provider/path_provider.dart';
-import 'package:flutter/gestures.dart';
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 
 import '../models/character_stroke_definition.dart';
@@ -13,6 +13,7 @@ import '../services/handwriting_debug_config.dart';
 import '../services/handwriting_feedback_speech_service.dart';
 import '../services/handwriting_formation_validator.dart';
 import '../services/handwriting_guideline_validator.dart';
+import '../services/handwriting_stroke_validator.dart';
 import '../services/handwriting_image_preprocessor.dart';
 import '../services/sinhala_recognition.dart';
 import '../widgets/handwriting_guideline_painter.dart';
@@ -41,6 +42,8 @@ class HandwritingPracticeScreen extends StatefulWidget {
 
 class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
   final List<List<Offset>> _penStrokes = [];
+  int? _drawingPointer;
+  final Set<int> _ignoredPointers = {};
   final GlobalKey _canvasKey = GlobalKey();
   final HandwritingImagePreprocessor _preprocessor =
       const HandwritingImagePreprocessor();
@@ -86,29 +89,68 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
     super.dispose();
   }
 
-  void _startStroke(DragStartDetails details) {
+  void _startStroke(PointerDownEvent event) {
     if (_isSubmitting) return;
+    if (_drawingPointer != null || (event.buttons & kPrimaryButton) == 0) {
+      _ignoredPointers.add(event.pointer);
+      return;
+    }
     setState(() {
+      _drawingPointer = event.pointer;
       _errorMessage = null;
-      _penStrokes.add([details.localPosition]);
+      _penStrokes.add([event.localPosition]);
     });
   }
 
-  void _continueStroke(DragUpdateDetails details) {
-    if (_isSubmitting || _penStrokes.isEmpty) return;
-    setState(() => _penStrokes.last.add(details.localPosition));
+  void _continueStroke(PointerMoveEvent event) {
+    if (event.pointer != _drawingPointer) return;
+    setState(() => _penStrokes.last.add(event.localPosition));
+  }
+
+  void _finishStroke(PointerEvent event) {
+    _ignoredPointers.remove(event.pointer);
+    if (event.pointer != _drawingPointer) return;
+    setState(() {
+      _drawingPointer = null;
+      if (event is PointerCancelEvent) {
+        _penStrokes.removeLast();
+      } else if (_penStrokes.last.last != event.localPosition) {
+        _penStrokes.last.add(event.localPosition);
+      } else if (_penStrokes.last.length == 1 &&
+          !const {'i', 'j'}.contains(widget.character)) {
+        _penStrokes.removeLast();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant HandwritingPracticeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.character != oldWidget.character ||
+        widget.modelType != oldWidget.modelType) {
+      _drawingPointer = null;
+      _ignoredPointers.clear();
+      _penStrokes.clear();
+      _errorMessage = null;
+      unawaited(_speech.stop());
+    }
   }
 
   void _clear() {
     if (_isSubmitting) return;
     setState(() {
+      _drawingPointer = null;
       _penStrokes.clear();
       _errorMessage = null;
     });
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting ||
+        _drawingPointer != null ||
+        _ignoredPointers.isNotEmpty) {
+      return;
+    }
     if (_penStrokes.isEmpty) {
       final message = HandwritingFeedback.blank.text(_language);
       unawaited(_speech.speak(HandwritingFeedback.blank, _language));
@@ -206,11 +248,25 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
         canvasSize: canvasBox.size,
         strokes: _penStrokes,
       );
-      final finalCorrect = existingCorrect && guideline.isValid;
+      final strokeResult = const HandwritingStrokeValidator().validate(
+        target: widget.character,
+        language: _language,
+        strokes: _penStrokes,
+      );
+      final finalCorrect =
+          existingCorrect && guideline.isValid && strokeResult.isValid;
       final issue = guideline.issue;
-      final guidelineFeedback = existingCorrect && issue != null
-          ? HandwritingFeedback.fromIssue(issue)
-          : null;
+      final correction = !existingCorrect
+          ? null
+          : issue != null
+              ? HandwritingFeedback.fromIssue(issue)
+              : switch (strokeResult.issue) {
+                  StrokeIssue.count => HandwritingFeedback.strokeCount,
+                  StrokeIssue.order => HandwritingFeedback.strokeOrder,
+                  StrokeIssue.missing => HandwritingFeedback.missingStroke,
+                  StrokeIssue.extra => HandwritingFeedback.extraStroke,
+                  null => null,
+                };
       assert(() {
         if (HandwritingDebugConfig.enabled) {
           final unicode = widget.character.runes
@@ -220,6 +276,12 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
               '$unicode predicted=${prediction.character} confidence=${prediction.confidence} '
               'formation=${formation.formationCorrect} orientation=${formation.orientationCorrect} '
               'valid=${guideline.isValid} final=$finalCorrect ${guideline.diagnostics}');
+          debugPrint(
+              '[Handwriting strokes] target=${widget.character} $unicode '
+              'category=${widget.modelType.name} predicted=${prediction.character} '
+              'recognition=$recognitionCorrect formation=${formation.formationCorrect} '
+              'guidelines=${guideline.isValid} final=$finalCorrect '
+              'feedback=${correction?.name} ${strokeResult.diagnostics}');
         }
         return true;
       }());
@@ -345,7 +407,7 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
           builder: (_) => EnglishHandwritingResultScreen(
             isCorrect: finalCorrect,
             language: _language,
-            guidelineFeedback: guidelineFeedback,
+            guidelineFeedback: correction,
             feedbackSpeechService: _speech,
           ),
         ),
@@ -460,16 +522,13 @@ class _HandwritingPracticeScreenState extends State<HandwritingPracticeScreen> {
                       ),
                       borderRadius: BorderRadius.circular(24),
                     ),
-                    child: GestureDetector(
+                    child: Listener(
                       key: const ValueKey('handwriting-practice-canvas'),
-                      // Keep the beginning of short Sinhala hooks before drag recognition.
-                      dragStartBehavior:
-                          widget.modelType == HandwritingModelType.sinhala
-                              ? DragStartBehavior.down
-                              : DragStartBehavior.start,
                       behavior: HitTestBehavior.opaque,
-                      onPanStart: _isSubmitting ? null : _startStroke,
-                      onPanUpdate: _isSubmitting ? null : _continueStroke,
+                      onPointerDown: _startStroke,
+                      onPointerMove: _continueStroke,
+                      onPointerUp: _finishStroke,
+                      onPointerCancel: _finishStroke,
                       child: RuledHandwritingBackground(
                         layout: _guidelineLayout,
                         child: RepaintBoundary(

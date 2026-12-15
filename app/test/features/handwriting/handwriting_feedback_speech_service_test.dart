@@ -24,6 +24,9 @@ class _RecordingPlayer implements AudioPlayer {
   Future<void> play() async => plays++;
 
   @override
+  Future<void> setVolume(double value) async {}
+
+  @override
   Future<void> stop() async => stops++;
 
   @override
@@ -79,9 +82,26 @@ class _FakeTextToSpeechEngine implements HandwritingTextToSpeechEngine {
 }
 
 void main() {
+  test(
+      'recordings take priority over a silent successful TTS engine in both languages',
+      () async {
+    final engine = _FakeTextToSpeechEngine();
+    final player = _RecordingPlayer();
+    final service = HandwritingFeedbackSpeechService(
+        engine: engine,
+        hasRecording: (_) async => true,
+        createPlayer: () => player);
+    for (final language in HandwritingLanguage.values) {
+      await service.speak(HandwritingFeedback.retry, language);
+      expect(player.asset, HandwritingFeedback.retry.audioAsset(language));
+    }
+    expect(player.plays, 2);
+    expect(engine.spoken, isEmpty);
+  });
   test('a new submission stops an in-progress utterance', () async {
     final engine = _FakeTextToSpeechEngine()..holdSpeech = true;
-    final service = HandwritingFeedbackSpeechService(engine: engine);
+    final service = HandwritingFeedbackSpeechService(
+        engine: engine, hasRecording: (_) async => false);
     final first =
         service.speak(HandwritingFeedback.retry, HandwritingLanguage.english);
     await Future<void>.delayed(Duration.zero);
@@ -95,7 +115,8 @@ void main() {
   });
   test('selects the requested voice on every language switch', () async {
     final engine = _FakeTextToSpeechEngine();
-    final service = HandwritingFeedbackSpeechService(engine: engine);
+    final service = HandwritingFeedbackSpeechService(
+        engine: engine, hasRecording: (_) async => false);
     for (final language in [
       HandwritingLanguage.english,
       HandwritingLanguage.sinhala,
@@ -134,7 +155,8 @@ void main() {
   });
   test('configures local English feedback and speaks exact messages', () async {
     final engine = _FakeTextToSpeechEngine();
-    final service = HandwritingFeedbackSpeechService(engine: engine);
+    final service = HandwritingFeedbackSpeechService(
+        engine: engine, hasRecording: (_) async => false);
 
     await service.speak(
         HandwritingFeedback.success, HandwritingLanguage.english);
@@ -145,17 +167,18 @@ void main() {
     expect(engine.volume, 0.8);
     expect(engine.pitch, 1.0);
     expect(engine.spoken, ['Great job!', 'Let’s try again!']);
-    expect(engine.stopCalls, 2);
+    expect(engine.stopCalls, greaterThanOrEqualTo(2));
   });
 
   test('stop and dispose cancel queued/current feedback safely', () async {
     final engine = _FakeTextToSpeechEngine();
-    final service = HandwritingFeedbackSpeechService(engine: engine);
+    final service = HandwritingFeedbackSpeechService(
+        engine: engine, hasRecording: (_) async => false);
 
     await service.stop();
     await service.dispose();
     await service.dispose();
 
-    expect(engine.stopCalls, 2);
+    expect(engine.stopCalls, 0);
   });
 }

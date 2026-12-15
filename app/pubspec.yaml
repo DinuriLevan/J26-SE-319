@@ -83,6 +83,7 @@ flutter:
     - assets/models/math_memory/
     - assets/models/handwriting/
     - assets/handwriting/feedback/si/
+    - assets/handwriting/feedback/en/
     - assets/spelling/
     - assets/spelling/model/
     - assets/spelling/model_si/

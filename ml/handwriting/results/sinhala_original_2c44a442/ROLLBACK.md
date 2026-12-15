@@ -17,4 +17,4 @@ flutter test test/features/handwriting
 flutter run -d emulator-5554
 ```
 
-If rendering has changed since this snapshot, compare the three saved Dart files with the handwriting services before rolling back. Avoid overwriting shared English code.
+If rendering has changed since this snapshot, compare the three saved `*.dart.txt` files with their counterparts in `app/lib/features/handwriting/services/`. The text extension preserves the original source while keeping the snapshots out of Dart analysis. Avoid overwriting shared English code.

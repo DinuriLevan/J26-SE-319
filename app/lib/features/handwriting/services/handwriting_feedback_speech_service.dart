@@ -135,9 +135,11 @@ class HandwritingFeedbackSpeechService
     final sinhala = language == HandwritingLanguage.sinhala;
     final locale =
         sinhala ? 'si-LK' : HandwritingFeedbackSpeechService.language;
+    await _stopRecording();
+    if (!_active(token)) return;
+    if (await _playRecording(feedback.audioAsset(language), token)) return;
     try {
       await _engine.stop();
-      await _player?.stop();
       if (!_active(token)) return;
       final initialized = await _engine.setLanguage(locale);
       if (initialized == 0 ||
@@ -163,18 +165,22 @@ class HandwritingFeedbackSpeechService
     } finally {
       _speaking = false;
     }
-    if (!sinhala || !_active(token)) return;
+  }
+
+  Future<bool> _playRecording(String asset, int token) async {
     try {
-      final asset = feedback.sinhalaAsset;
-      if (!await _hasRecording(asset) || !_active(token)) return;
+      if (!await _hasRecording(asset) || !_active(token)) return false;
       final player = _player ??= _createPlayer();
       await player.setAsset(asset);
-      if (!_active(token)) return;
+      await player.setVolume(volume);
+      if (!_active(token)) return true;
       unawaited(player.play().catchError((Object error, StackTrace stack) {
         _debugLog('Could not play $asset.', error, stack);
       }));
+      return true;
     } catch (error, stackTrace) {
-      _debugLog('Could not prepare Sinhala recording.', error, stackTrace);
+      _debugLog('Could not prepare $asset.', error, stackTrace);
+      return false;
     }
   }
 
@@ -186,7 +192,11 @@ class HandwritingFeedbackSpeechService
   @override
   Future<void> stop() async {
     _requestToken++;
-    await _stopEngine();
+    await _stopRecording();
+    if (_speaking) await _stopEngine();
+  }
+
+  Future<void> _stopRecording() async {
     try {
       await _player?.stop();
     } catch (error, stackTrace) {

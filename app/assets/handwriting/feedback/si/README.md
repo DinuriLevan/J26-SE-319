@@ -1,6 +1,6 @@
 # Sinhala handwriting feedback recordings
 
-This folder contains offline Sinhala feedback clips generated with eSpeak NG 1.52.0 using the Sinhala voice at 140 words per minute. The app prefers an installed Sinhala voice and falls back to the matching bundled WAV. A native speaker can replace the synthetic clips with recordings of the same phrases using the filenames below.
+This folder contains offline Sinhala feedback clips generated with eSpeak NG 1.52.0 using the Sinhala voice at 140 words per minute. The app plays the matching bundled WAV first and uses system speech if the clip is unavailable. A native speaker can replace the synthetic clips with recordings of the same phrases using the filenames below.
 
 | Feedback | English | Sinhala | Recording |
 |---|---|---|---|
@@ -18,5 +18,14 @@ This folder contains offline Sinhala feedback clips generated with eSpeak NG 1.5
 | dot | Leave space above the letter for the dot. | අකුරට ඉහළින් තිත තියමු. | `dot.wav` |
 
 The baseline phrase is reserved for an explicit baseline result. The existing validator reports vertical positioning and has no separate baseline failure.
+
+The stroke feedback clips use the same voice and format.
+
+| Feedback | Sinhala | Recording |
+|---|---|---|
+| Stroke count | නිවැරදි ඉරි ගණන යොදා අකුර ලියමු. | `stroke_count.wav` |
+| Stroke order | නිවැරදි පිළිවෙළට අකුර ලියමු. | `stroke_order.wav` |
+| Missing stroke | අකුර සම්පූර්ණ කරමු. | `missing_stroke.wav` |
+| Extra stroke | අමතර ඉරි නැතුව අකුර ලියමු. | `extra_stroke.wav` |
 
 To check an Android device, open **Text-to-speech output** in Settings, open the preferred engine's settings, select **Install voice data**, and download **Sinhala (Sri Lanka)** if offered. Menu names vary by device. Return to AkuRin and submit a Sinhala attempt. If the engine offers no Sinhala download, the app plays the bundled clips. The fallback requires a build that includes these assets.
